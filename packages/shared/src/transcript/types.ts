@@ -199,7 +199,7 @@ export interface SessionTranscriptState {
 	 * —— SDK 每个 retry 轮都发 turn_end(error)，立即落卡会在重试场景产多张卡且成功后残留，
 	 * 违背「只有最终失败才落卡」）。清空时机：agent_end/agent_settled/stream_guard_tripped。 */
 	pendingLlmError: UiError | null;
-	/** SDK 自动重试瞬时信息（auto_retry_start → 状态行；auto_retry_end/turn_start/agent_settled 清） */
+	/** SDK 自动重试瞬时信息（auto_retry_start → 状态行；有效思考/正文增量、auto_retry_end 或 agent_settled 清） */
 	retrying: RetryInfo | null;
 	/** 消息控制快照投影（message_control_update 事件驱动；load 时 getMessageControl 显式替换）。
 	 *  与 phase/agentActive 是两条独立来源：UI 忙碌判定取保守并集，谁都不覆盖谁（见 Composer busy 归并）。 */

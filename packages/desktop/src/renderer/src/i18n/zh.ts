@@ -195,6 +195,14 @@ export const zh = {
 		max: "最大",
 	},
 	compaction: {
+		retrying: "正在重试摘要 {attempt}/{maxAttempts}",
+		paused: {
+			failed: "任务已暂停：上下文压缩失败。",
+			overThreshold: "任务已暂停：压缩后上下文仍超过触发线。",
+			noHistory: "任务已暂停：上下文已超过触发线，但没有可压缩的历史。",
+			contextChanged: "任务已暂停：请求准备期间模型或会话上下文发生变化。",
+			resumeHint: "恢复网络或调整模型、待发送内容后，发送新消息继续。排队消息仍保留。",
+		},
 		running: "正在压缩上下文",
 		done: "已压缩上下文",
 		cancelled: "已取消压缩",
@@ -886,7 +894,7 @@ export const zh = {
 			network: "网络连接异常，请检查网络后重试。",
 			streamGuard: "模型输出异常（病态流），已被安全机制中止。",
 		},
-		retrying: "自动重试中 · 第 {attempt}/{maxAttempts} 次 · 等待 {delay}s",
+		retrying: "正在重新连接 {attempt}/{maxAttempts}",
 		retryDone: "重试成功",
 		retryFailed: "重试失败",
 	},
