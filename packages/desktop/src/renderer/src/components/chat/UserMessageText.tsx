@@ -12,6 +12,8 @@ export function UserMessageText({ text, document }: { text: string; document?: C
 	const contentRef = useRef<HTMLDivElement>(null);
 	const [overflowing, setOverflowing] = useState(false);
 	const [expanded, setExpanded] = useState(false);
+	// 初次测量可能被其他消息的布局读取提交；仅在用户操作后启用过渡，避免挂载时从全文收起。
+	const [animate, setAnimate] = useState(false);
 
 	useLayoutEffect(() => {
 		const content = contentRef.current;
@@ -34,6 +36,7 @@ export function UserMessageText({ text, document }: { text: string; document?: C
 				id={id}
 				className="user-message-text"
 				data-collapsed={overflowing && !expanded ? "true" : undefined}
+				data-animate={animate ? "true" : undefined}
 			>
 				<div ref={contentRef} className="whitespace-pre-wrap break-words">
 					{document ? (
@@ -56,7 +59,10 @@ export function UserMessageText({ text, document }: { text: string; document?: C
 					type="button"
 					aria-expanded={expanded}
 					aria-controls={id}
-					onClick={() => setExpanded((value) => !value)}
+					onClick={() => {
+						setAnimate(true);
+						setExpanded((value) => !value);
+					}}
 					className="mt-1 px-1 py-0.5 text-ui-12 text-ink-faint hover:text-ink select-none"
 				>
 					{t(expanded ? "message.showLess" : "message.showMore")}

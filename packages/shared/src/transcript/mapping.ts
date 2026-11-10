@@ -101,6 +101,7 @@ export function messagesToUIMessages(messages: SessionMessage[]): UIMessage[] {
 		}));
 		const assistant: UIMessage = {
 			kind: "assistant",
+			...(m.generation !== undefined ? { generation: m.generation } : {}),
 			id,
 			text,
 			thinking: m.thinking,
@@ -113,7 +114,8 @@ export function messagesToUIMessages(messages: SessionMessage[]): UIMessage[] {
 		// 判定与 reducer live 路径共用 isLlmErrorRound（决策 D1 单一事实源，llm-errors.ts）
 		if (isLlmErrorRound(m)) {
 			pendingError = buildRoundErrorCard(m, m.timestamp);
-			if (text || m.thinking.length > 0 || tools.length > 0) ui.push(assistant);
+			// 空错误回复也保留为不可见统计载体；实时重试成功后同样不能冒充完整数据。
+			ui.push(assistant);
 			continue;
 		}
 		flushError();

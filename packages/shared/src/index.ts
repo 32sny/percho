@@ -10,6 +10,7 @@ export * from "./marquee-motion";
 export * from "./mcp";
 export * from "./mcp-runtime";
 export * from "./message-control";
+export * from "./model-generation";
 export * from "./model-visibility";
 export * from "./packages";
 export * from "./preview-excerpt";

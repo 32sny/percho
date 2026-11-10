@@ -1,6 +1,7 @@
 import type { AgentSessionEvent as PiAgentSessionEvent } from "@earendil-works/pi-coding-agent";
 import type { ComposerDocument } from "./composer-document";
 import type { MessageControlUpdateEvent } from "./message-control";
+import type { ModelGenerationStats } from "./model-generation";
 import type { SkillInvocationDisplay } from "./skill-invocation";
 import type { SubagentRunData } from "./subagent";
 import type { PerchoSubagentNotificationDetails } from "./subagent-notification";
@@ -295,6 +296,8 @@ export interface SessionUserMessage extends SessionBaseMessage {
 /** 历史 assistant 消息（打开历史会话时回放用；不依赖 pi 内部类型） */
 export interface SessionAssistantMessage extends SessionBaseMessage {
 	role: "assistant";
+	/** 模型请求实测统计；undefined = 缺失，null = 同一回复拆出的额外展示片段，不重复计量。 */
+	generation?: ModelGenerationStats | null;
 	/** 停因原样透传（仅 "error" 被消费，历史回放错误卡数据源；旧会话文件无此字段 → undefined → 不产卡） */
 	stopReason?: string;
 	/** LLM 错误详情（stopReason==="error" 时存在；历史回放错误卡 detail 数据源） */
