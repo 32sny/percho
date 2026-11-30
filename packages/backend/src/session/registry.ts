@@ -10,6 +10,8 @@ import { emitSessionShutdown } from "./shutdown";
 
 export interface RegisteredSession {
 	session: AgentSession;
+	/** 保存模型恢复失败时的降级提示（SDK 1.7.0 createAgentSession 原生返回；手动选模型后清除） */
+	modelFallbackMessage?: string;
 	unsubscribe: () => void;
 	cwd: string;
 	/** 只读会话（subagent 产物检视）：prompt/fork/recall/setModel 等写操作全部拒绝 */
@@ -132,10 +134,10 @@ export class SessionRegistry {
 			fallbackSessionTimes(sessionFile);
 		return {
 			sessionId: session.sessionId,
+			modelFallbackMessage: entry.modelFallbackMessage,
 			sessionFile, // 内存 manager 才为空，见上（路径≠已落盘）
 			cwd,
 			name: session.sessionName,
-			modelLabel: session.model?.name,
 			model: session.model ? { provider: session.model.provider, modelId: session.model.id } : null,
 			thinkingLevel: session.thinkingLevel,
 			active: true,

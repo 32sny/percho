@@ -19,10 +19,11 @@ export interface ExtensionDialogFields {
 	prefill?: string;
 }
 
-/** 对齐 SDK ExtensionUIDialogOptions（types.d.ts） */
+/** 对齐 SDK ExtensionUIDialogOptions（types.d.ts）；blockedKind 仅为提示（SDK 1.7.0 新增），不影响结算语义 */
 export interface ExtensionDialogOpts {
 	signal?: AbortSignal;
 	timeout?: number;
+	blockedKind?: string;
 }
 
 /** 各 kind 的契约取消值（spec D3 诚实取消：永不伪造「第一项/空串」当用户输入） */
@@ -131,6 +132,11 @@ export class ExtensionDialogHost {
 					: CANCEL_VALUE[entry.request.kind],
 			);
 		}
+	}
+
+	/** 当前未结算请求快照（观测口；对齐上游 listPending，测试与调试用） */
+	listPending(): ExtensionDialogRequest[] {
+		return [...this.pending.values()].map((entry) => entry.request);
 	}
 
 	/** 会话关闭兜底：全部按 sessionClosed 结算（扩展 Promise 落取消值，agent 不悬挂） */

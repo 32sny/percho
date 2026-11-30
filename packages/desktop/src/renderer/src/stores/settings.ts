@@ -34,6 +34,7 @@ interface SettingsStore {
 	/** 当前设置分类（/settings 命令可定位到指定面板） */
 	category: SettingsCategory;
 	providers: ProviderInfo[];
+	modelDiagnostic: string | null;
 	/** 用户级模型可见性与子代理模型覆盖（null = 未加载） */
 	modelPrefs: ModelPrefs | null;
 	subagents: SubagentInfo[];
@@ -99,9 +100,10 @@ interface SettingsStore {
 /** 目录请求来源（产出快照的那次请求；仅用于诊断与断言） */
 type CatalogSource = "local" | "network" | "mutation";
 
-/** 目录请求载荷：**只有 providers**（子代理清单有自己的发布路径，见 `loadSubagents`） */
+/** 目录及其 SDK 告警共用发布仲裁；子代理清单独立发布。 */
 interface CatalogPayload {
 	providers: ProviderInfo[];
+	modelDiagnostic: string | null;
 	source?: CatalogSource;
 }
 
@@ -275,11 +277,16 @@ export const useSettingsStore = create<SettingsStore>((set, get) => {
 
 	/** 目录（providers）走协调器：谁多发谁发、谁后开始谁赢，都在里面仲裁 */
 	const coordinator = createCatalogCoordinator({
-		load: async (kind) =>
-			kind === "network"
-				? { providers: await getPi().listProviders({ options: { forceNetwork: true } }) }
-				: { providers: await getPi().listProviders({}) },
-		publish: ({ providers }) => set({ providers }),
+		load: async (kind) => ({
+			providers: await getPi().listProviders(kind === "network" ? { options: { forceNetwork: true } } : {}),
+			// 诊断只读缓存 runtime，不联网（backend getModelDiagnostics 语义）
+			modelDiagnostic: await getPi().getModelDiagnostics(),
+		}),
+		publish: ({ providers, modelDiagnostic }) => {
+			set({ providers, modelDiagnostic });
+			// 诊断条随目录发布落到各活跃会话（fork 单环境简化版守卫在 sessions store 内）
+			useSessionsStore.getState().setModelDiagnostic(modelDiagnostic);
+		},
 		setFlags: (flags) => set(flags),
 	});
 
@@ -408,6 +415,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => {
 		category: "models",
 		providers: [],
 		modelPrefs: null,
+		modelDiagnostic: null,
 		subagents: [],
 		loading: false,
 		refreshing: false,

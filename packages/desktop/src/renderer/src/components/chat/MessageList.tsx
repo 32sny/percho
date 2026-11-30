@@ -44,6 +44,7 @@ import { type RailNode, railNodes, turnsInView } from "./message-rail";
 import { RetryNote } from "./RetryNote";
 import { type RowKind, RowPositions } from "./row-positions";
 import { SelectionToolbar } from "./SelectionToolbar";
+import { SessionModelDiagnostic } from "./SessionModelDiagnostic";
 import { SubagentRunCard } from "./SubagentRunCard";
 import { scrollIntentIsCurrent } from "./scroll-intent";
 import { TurnDiffChip } from "./TurnDiffChip";
@@ -686,8 +687,9 @@ export function MessageList() {
 	};
 
 	return (
-		<div className="relative h-full">
+		<div className="relative flex h-full flex-col">
 			{centerOrbEnabled && <CenterOrb visible={shownWorking} />}
+			<SessionModelDiagnostic sessionId={activeSessionId} />
 			<div
 				ref={attachScroller}
 				onScroll={handleScroll}
@@ -715,7 +717,7 @@ export function MessageList() {
 				}}
 				onClickCapture={handleSummaryToggle}
 				style={{ "--edge-fade-size": "28px" } as CSSProperties}
-				className="edge-fade chat-scrollbar relative z-10 h-full overflow-x-hidden overflow-y-auto [overflow-anchor:auto] [scrollbar-gutter:stable]"
+				className="edge-fade chat-scrollbar relative z-10 min-h-0 flex-1 overflow-x-hidden overflow-y-auto [overflow-anchor:auto] [scrollbar-gutter:stable]"
 			>
 				{/* data-chat-column：对话区列的几何锚点（「返回父会话」入口与 Minimap 靠它定位） */}
 				<div

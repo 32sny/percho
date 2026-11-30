@@ -174,6 +174,7 @@ import {
 	writeCodemodeOnly,
 } from "./settings/codemode";
 import { LoginService } from "./settings/login";
+import { modelDiagnosticMessage } from "./settings/model-diagnostics";
 import { ModelPrefsService } from "./settings/model-prefs";
 import { makeQuotaService } from "./settings/quota";
 import { SettingsService } from "./settings/settings";
@@ -998,7 +999,7 @@ export class PiBackend {
 				log.info("session open reattached to live instance", reattached.session.sessionId, {
 					file: filePath,
 				});
-				return this.registry.toMeta(reattached);
+				return this.catalogMeta(this.registry.toMeta(reattached));
 			}
 			// 受控根外的路径不属于本机制承诺面：文件已不存在时不能凭 registry 复活（只有存在文件才落回既有 open）
 			if (!isSubagentSessionPath(filePath) && !isOrdinarySessionPath(filePath) && !existsSync(filePath)) {
@@ -1024,7 +1025,7 @@ export class PiBackend {
 		const existing = this.registry.get(sessionManager.getSessionId());
 		if (existing) {
 			log.info("session open short-circuited", sessionManager.getSessionId(), { file: filePath });
-			return this.registry.toMeta(existing);
+			return this.catalogMeta(this.registry.toMeta(existing));
 		}
 		const runtime = await this.getModelRuntime();
 		const cwd = sessionManager.getCwd() || liveHandle?.cwd || process.cwd();
@@ -1100,8 +1101,9 @@ export class PiBackend {
 		const preferBuiltin = await this.subagentPreferBuiltin();
 		let session: AgentSession;
 		let extensionsResult: CreateAgentSessionResult["extensionsResult"];
+		let modelFallbackMessage: string | undefined;
 		try {
-			({ session, extensionsResult } = await makeSession({
+			({ session, extensionsResult, modelFallbackMessage } = await makeSession({
 				gate,
 				preferBuiltin,
 				modeRef,
@@ -1155,6 +1157,7 @@ export class PiBackend {
 		try {
 			this.registry.add({
 				session,
+				modelFallbackMessage,
 				unsubscribe,
 				cwd,
 				gate,
@@ -1233,7 +1236,7 @@ export class PiBackend {
 		// live meta 原样带 readOnly（不升权）：合并只负责去重，不重算权限
 		const live = this.registry
 			.list()
-			.map((entry) => this.registry.toMeta(entry))
+			.map((entry) => this.catalogMeta(this.registry.toMeta(entry)))
 			.filter((meta) => meta.sessionFile);
 		return mergeLiveSessionMetas(disk, live);
 	}
@@ -1895,6 +1898,7 @@ export class PiBackend {
 		const model = runtime.getModel(provider, modelId);
 		if (!model) throw new Error(`Model not found: ${provider}/${modelId}`);
 		await entry.session.setModel(model);
+		entry.modelFallbackMessage = undefined;
 	}
 
 	async setThinkingLevel(sessionId: string, level: string): Promise<void> {
@@ -2757,10 +2761,15 @@ export class PiBackend {
 		return entry;
 	}
 
+	private catalogMeta(meta: SessionMeta): SessionMeta {
+		if (meta.active && !meta.readOnly)
+			meta = { ...meta, modelDiagnostic: modelDiagnosticMessage(this.modelRuntime?.getError()) };
+		return meta;
+	}
 	private toMetaOrThrow(sessionId: string): SessionMeta {
 		const entry = this.registry.get(sessionId);
 		if (!entry) throw new Error(`Session not found: ${sessionId}`);
-		return this.registry.toMeta(entry);
+		return this.catalogMeta(this.registry.toMeta(entry));
 	}
 }
 

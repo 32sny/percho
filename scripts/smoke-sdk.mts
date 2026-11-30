@@ -1,6 +1,5 @@
-// 阶段 0 冒烟：pi SDK 升级到 1.0.4 的事实核对（9 条断言，硬门）。
-// 断言依据：.local/agent-work/plan/pi-sdk-1.0-upgrade-plan.md 阶段 0 + spec §7.2/§7.3。
-// 用法：npx tsx scripts/smoke-sdk-1.0.mts   （全过打印 OK n 并 exit 0；任一失败 exit 1）
+// Pi SDK 1.7.0 安装与资源冒烟；在隔离 HOME/agent/TMPDIR、无正式凭证的环境执行。
+// 用法：npx tsx scripts/smoke-sdk.mts（全过 exit 0；任一失败 exit 1）。
 //
 // ❗ 不要用 mod.VERSION 判版本：Percho 打包态设了 PI_PACKAGE_DIR，SDK 的 VERSION = getPackageDir()
 //    读到的 package.json 版本（= 随包分发的 pi-package），不是真正 resolve 到的 SDK。详见 spec §7.2。
@@ -26,7 +25,24 @@ let pkgRoot = dirname(entry);
 while (!existsSync(join(pkgRoot, "package.json")) || pkgRoot === "/") pkgRoot = dirname(pkgRoot);
 const pkg = JSON.parse(readFileSync(join(pkgRoot, "package.json"), "utf8")) as { name: string; version: string };
 info.push(`resolve 到 ${pkg.name}@${pkg.version}（${pkgRoot}）；mod.VERSION 报 ${mod.VERSION}`);
-check("1 resolve 到的 SDK === 1.0.4", pkg.version === "1.0.4", `实际 ${pkg.version}`);
+check("1 resolve 到的 SDK === 1.7.0", pkg.version === "1.7.0", `实际 ${pkg.version}`);
+check("1b 手动重试补丁已应用", typeof mod.AgentSession.prototype.retryLastFailedTurn === "function");
+check("1c 独占空闲维护补丁已应用", typeof mod.AgentSession.prototype.tryAcquireIdleLease === "function");
+check("1g 请求前策略补丁已应用", typeof mod.AgentSession.prototype.setCompactionPolicy === "function");
+check("1h 子代理工具继承补丁已应用", typeof mod.inheritExtensionTools === "function");
+{
+	const dts = readFileSync(join(pkgRoot, "dist/core/agent-session.d.ts"), "utf8");
+	const exports = readFileSync(join(pkgRoot, "dist/index.d.ts"), "utf8");
+	const mcpDts = readFileSync(join(pkgRoot, "dist/extensions/mcp/index.d.ts"), "utf8");
+	check("1e MCP 运行态观察声明及根类型导出存在", /onStatus\?: \(snapshot: McpRuntimeSnapshot\) => void/.test(mcpDts) && /type McpRuntimeSnapshot/.test(exports));
+	check("1f MCP 官方校验函数根导出存在", typeof mod.validateMcpServerConfig === "function" && /validateMcpServerConfig/.test(exports));
+	check(
+		"1d 空闲维护声明与根类型导出存在",
+		/tryAcquireIdleLease\(options\?:\s*\{\s*cancelCacheWarming\?:\s*boolean\s*\}\): SessionIdleLease \| undefined/.test(dts) &&
+			/appendCustomEntry<T\s*=\s*unknown>\(customType: string, data\?: T\): string/.test(dts) &&
+			/type SessionIdleLease/.test(exports),
+	);
+}
 
 // 2. 三个内置扩展工厂可从包根 import（llama.cpp 不在其中，见 3/4）
 check(

@@ -12,6 +12,7 @@ import type {
 } from "@percho/shared";
 import { readThinkingDeclaration } from "@percho/shared";
 import { JsonStore } from "../json-store";
+import { modelDiagnosticMessage } from "./model-diagnostics";
 import { type DiscoveryResult, formatLimitWarning, parseModelLimits } from "./model-discovery";
 import { discoverProviderModels as runModelDiscovery } from "./model-discovery-fetch";
 
@@ -116,6 +117,7 @@ export class SettingsService {
 				signal: AbortSignal.timeout(NETWORK_REFRESH_TIMEOUT_MS),
 			});
 			if (result.aborted) throw new Error("刷新模型目录超时，请检查网络后重试");
+			if (result.errors.size > 0) throw new Error("刷新模型目录失败，请检查网络或服务商状态后重试");
 		} else {
 			// 默认纯本地：内置目录 + models-store.json 缓存（refresh 的 allowNetwork 缺省为 true，必须显式关）
 			await runtime.refresh({ allowNetwork: false });
@@ -195,6 +197,11 @@ export class SettingsService {
 				};
 			})
 			.sort((a, b) => Number(b.configured) - Number(a.configured) || a.id.localeCompare(b.id));
+	}
+
+	/** Cached diagnostics: do not refresh a remote catalog to read a warning. */
+	async getModelDiagnostics(): Promise<string | null> {
+		return modelDiagnosticMessage((await this.getRuntime()).getError());
 	}
 
 	/** 保存 API key 到 auth.json（chmod 0600），立即生效 */

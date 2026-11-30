@@ -145,6 +145,11 @@ function entryOf(backend: PiBackend, sessionId: string): RegisteredSession {
 	return entry;
 }
 
+/** openSession 短路返回经 catalogMeta 装饰的 meta：诊断字段随返回携带，本测试无配置告警时为 null */
+function decoratedMeta(backend: PiBackend, entry: RegisteredSession): SessionMeta {
+	return { ...registryOf(backend).toMeta(entry), modelDiagnostic: null };
+}
+
 /** 真实 `AssistantMessageEventStream` 协议：start → done → end。 */
 function response(message: AssistantMessage) {
 	const stream = createAssistantMessageEventStream();
@@ -277,19 +282,19 @@ describe("未落盘 held 会话的目录与重开入口", () => {
 			const reopened = await backend.openSession(fileOf(created));
 			expect(registryOf(backend).get(created.sessionId)).toBe(entry);
 			expect(registryOf(backend).list()).toHaveLength(1);
-			expect(reopened).toEqual(registryOf(backend).toMeta(entry));
+			expect(reopened).toEqual(decoratedMeta(backend, entry));
 			expect(await backend.getMessageControl(created.sessionId)).toEqual(controlBefore);
 
 			// 词法别名（冗余 ./ 段）同样按规范化路径命中，不会开第二条
 			const fileDir = dirname(fileOf(created));
 			const alias = `${fileDir}${sep}.${sep}${fileOf(created).slice(fileDir.length + 1)}`;
 			expect(alias).not.toBe(fileOf(created));
-			expect(await backend.openSession(alias)).toEqual(registryOf(backend).toMeta(entry));
+			expect(await backend.openSession(alias)).toEqual(decoratedMeta(backend, entry));
 			expect(registryOf(backend).list()).toHaveLength(1);
 			// Windows 盘符大小写别名：规范化键不分大小写，不得开第二条
 			const caseAlias = fileOf(created).replace(/^[a-z]:/i, (drive) => drive.toUpperCase());
 			if (caseAlias !== fileOf(created)) {
-				expect(await backend.openSession(caseAlias)).toEqual(registryOf(backend).toMeta(entry));
+				expect(await backend.openSession(caseAlias)).toEqual(decoratedMeta(backend, entry));
 				expect(registryOf(backend).list()).toHaveLength(1);
 			}
 			expect((await backend.listAllSessions()).filter((m) => m.sessionId === created.sessionId)).toHaveLength(

@@ -15,6 +15,7 @@ export function registerSettingsIpc(backend: PiBackend): void {
 	});
 
 	registerInvokeHandlers(SETTINGS_CHANNELS, {
+		getModelDiagnostics: () => backend.settings.getModelDiagnostics(),
 		listProviders: ({ options }) => backend.settings.listProviders(options),
 		saveApiKey: ({ providerId, key }) => backend.settings.saveApiKey(providerId, key),
 		removeCredential: ({ providerId }) => backend.settings.removeCredential(providerId),

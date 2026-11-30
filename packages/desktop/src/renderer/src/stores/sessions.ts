@@ -405,6 +405,8 @@ interface SessionsStore {
 	updateSessionName: (sessionId: string, name: string | undefined) => void;
 	pickDirectory: () => Promise<void>;
 	loadModels: () => Promise<void>;
+	/** 模型目录诊断条写入（fork 单环境简化版：不带上游 environment/sessionTokens 新鲜度守卫，仅 active+!readOnly） */
+	setModelDiagnostic: (diagnostic: string | null) => void;
 	setCurrentModel: (provider: string, modelId: string) => Promise<void>;
 	setThinkingLevel: (level: string) => Promise<void>;
 	/** 切换会话权限模式（真实会话乐观更新 + 失败回滚 + toast；draft 走 setDraftPermissionMode） */
@@ -862,6 +864,13 @@ export const useSessionsStore = create<SessionsStore>((_set, get) => ({
 		if (cwd) get().setDraftCwd(cwd);
 	},
 
+	setModelDiagnostic: (diagnostic) =>
+		set((state) => ({
+			sessions: state.sessions.map((meta) =>
+				meta.active && !meta.readOnly ? { ...meta, modelDiagnostic: diagnostic } : meta,
+			),
+		})),
+
 	loadModels: async () => {
 		try {
 			const models = await getPi().listModels();
@@ -947,7 +956,15 @@ export const useSessionsStore = create<SessionsStore>((_set, get) => ({
 				lastUsedModel: { provider, modelId },
 				lastUsedThinkingLevel: thinkingLevel,
 			},
-			sync: (sessionId) => getPi().setModel({ sessionId, provider, modelId }),
+			sync: async (sessionId) => {
+				await getPi().setModel({ sessionId, provider, modelId });
+				// 手动选定模型后清掉保存模型恢复失败的降级提示（与上游一致）
+				set((state) => ({
+					sessions: state.sessions.map((meta) =>
+						meta.sessionId === sessionId ? { ...meta, modelFallbackMessage: undefined } : meta,
+					),
+				}));
+			},
 		}));
 	},
 

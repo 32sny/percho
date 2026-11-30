@@ -2,6 +2,7 @@ import type { Messages } from "./zh";
 
 /** English language pack (mirrors zh.ts shape) */
 export const en: Messages = {
+	modelDiagnosticTitle: "Model notice",
 	pendingPayloadConfirm:
 		"There are {count} unsent messages. Discarding them means they will not appear in the conversation history. Continue?",
 	backgroundSubagentCloseConfirm:

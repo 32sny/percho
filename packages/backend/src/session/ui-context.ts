@@ -121,7 +121,7 @@ export function makeUiContext(deps: UiContextDeps = {}): ExtensionUIContext {
 	const ask = async (
 		kind: "select" | "confirm" | "input" | "editor",
 		fields: Parameters<ExtensionDialogHost["ask"]>[1],
-		opts?: { signal?: AbortSignal; timeout?: number },
+		opts?: Parameters<ExtensionDialogHost["ask"]>[2],
 	) => {
 		const runSignal = deps.runSignal?.();
 		const signals = [

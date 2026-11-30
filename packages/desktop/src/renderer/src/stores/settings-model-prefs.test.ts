@@ -10,6 +10,7 @@ const api = vi.hoisted(() => ({
 	setSubagentThinking: vi.fn(),
 	setSubagentPreferBuiltin: vi.fn(),
 	listProviders: vi.fn(),
+	getModelDiagnostics: vi.fn(async (): Promise<string | null> => null),
 	listSubagents: vi.fn(),
 	getPermissionConfig: vi.fn(),
 	getContextManagerConfig: vi.fn(),
@@ -17,10 +18,18 @@ const api = vi.hoisted(() => ({
 	getCodemodeConfig: vi.fn(),
 	lanGetStatus: vi.fn(),
 	loadModels: vi.fn(),
+	setModelDiagnostic: vi.fn(),
 }));
 vi.mock("../api", () => ({ getPi: () => api }));
 vi.mock("./sessions", () => ({
-	useSessionsStore: { getState: () => ({ loadModels: api.loadModels, activeSessionId: null }) },
+	useSessionsStore: {
+		getState: () => ({
+			sessions: [],
+			loadModels: api.loadModels,
+			setModelDiagnostic: api.setModelDiagnostic,
+			activeSessionId: null,
+		}),
+	},
 }));
 
 const empty = (): ModelPrefs => ({ hiddenModels: {}, subagentModels: {} });

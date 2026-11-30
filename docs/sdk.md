@@ -1,6 +1,6 @@
 # pi SDK 集成
 
-适用于 SDK 接入、升级和生命周期/上下文问题。以下反直觉行为按当前钉住的 **1.5.1** 整理（2026-11-15 随 P1 切换，固定上游 v0.6.8=`87476fa`；1.0.4 时代条目以 P1 重核为准，见 [升级计划§19](PLAN-sdk-1.5.1-upgrade.md)），升级时必须重核，不当作永久 API 保证。生产适配边界见 [架构](architecture.md)。
+适用于 SDK 接入、升级和生命周期/上下文问题。以下反直觉行为按当前钉住的 **1.7.0** 与配套补丁整理，升级时必须重核，不当作永久 API 保证。生产适配边界见 [架构](architecture.md)。
 
 ## 接入与资源所有权
 
@@ -10,6 +10,10 @@
 - 普通关闭需等待清理并保留首错；退出钩子不等异步完成，必须有同步兜底；注册冲突只能拆掉新构造实例，不碰旧 holder。修改时核对 `session/registry.ts` 与现有 shutdown/dispose 回归，不依赖 app 最后退出替每个会话收尾。
 
 ## 模型与工具
+
+- 后端直接使用 `createAgentSession` 和现有项目加载器，不使用官方 `AgentSessionRuntime`；官方服务工厂的诊断不会自动进入桌面链路。模型运行时 `getError()` 汇总配置、provider 组装与目录刷新错误，不能统一标为 models.json 损坏；查询不主动刷新联网目录。设置目录读取后查询告警，会话基线带当前告警及恢复模型回退提示，后者在明确选模型后清除。告警不冒充模型请求失败，不阻断其他可用模型。
+
+- 缓存保温沿用 SDK 的用户级 `cacheWarming` 设置，不接受项目级覆盖；未有效配置时默认 `idle`，已有显式 `off` / `streaming` / `idle` 不迁移。空闲预热仅在缓存符合条件且预计划算时执行，可能产生额外请求与费用。设置页读取 SDK 真实状态，不把“已开启”当作“正在保温”；关闭使用公开 `setCacheWarmingMode` 即时终止保温。模式保存与主会话注册串行，避免构造中的会话带入旧设置；子代理和只读历史检视不纳入主会话的实时同步与状态列表。
 
 - `getAvailable()` 受凭证影响，可能是空数组，不能当完整模型目录；具体查询与目录刷新复用现有 runtime/settings 入口。
 - `runtime.refresh()` 默认可能联网，本地读取应显式 `allowNetwork:false`；联网刷新由宿主选择时机并约束等待，不因普通列表读取隐式触网。
@@ -54,11 +58,11 @@ Percho 继续使用 SDK 1.5.1 的 `createMcpExtension`、`createCodemodeExtensio
 
 > 💡 **【核心结论 / 决策要点】** 本节是升级要点速查；完整的阶段门、分片测试、命令模板与切换判定见 [SDK 升级迁移与验收手册](SDK-UPGRADE-PLAYBOOK.md)（沉淀自 1.0.4 → 1.4.0 → 1.5.1 实践）。
 
-1. 核对依赖实际解析版本：`PI_PACKAGE_DIR` 可影响 SDK 导出的 VERSION，不能据它判断 node_modules 的版本；参考 `scripts/smoke-sdk-1.0.mts` 的 `import.meta.resolve` 检查。
+1. 核对依赖实际解析版本：`PI_PACKAGE_DIR` 可影响 SDK 导出的 VERSION，不能据它判断 node_modules 的版本；参考 `scripts/smoke-sdk.mts` 的 `import.meta.resolve` 检查。
 2. 阅读目标版本类型与实现，重点核对扩展生命周期、工具优先级、上下文/压缩形状和持久化时机；typecheck 通过不代表行为未变。
 3. 核对 `patches/`：当前 SDK 补丁提供 `retryLastFailedTurn`。升级先查官方是否已有等价入口，再评估补丁，不能悄悄丢掉能力。
 4. 手动重试复用 SDK 原恢复生命周期，不重发用户任务，也不只调用底层 continue；验证失败响应身份、busy 状态与 live/replay 的定位一致性。
-5. 跑 `smoke-sdk-1.0.mts`（升级后按实际版本更新口径）、全量 typecheck/test，以及相关专项冒烟；含真实网络/凭证的脚本先读文件头，不自动拿用户凭证执行。
+5. 跑 `smoke-sdk.mts`（升级后按实际版本更新口径）、全量 typecheck/test，以及相关专项冒烟；含真实网络/凭证的脚本先读文件头，不自动拿用户凭证执行。
 6. 构建并核对随包 SDK 资源、preload 与原生依赖，见 [构建发布](build-release.md)。
 
 > ✅ **【2026-11-15 更新：GC宿主租约竞态已确证修复（升级计划§19.14）】** 此前记录的竞态已定向复现并最小修复：`closeSession` 仅 `intent="gc"` 在首个 await 前同步 `tryAcquireIdleLease()`——无租约返回 `{closed:false}`，有则 `try { await disposeSession } finally { lease.release() }`；`user`/`delete` 路径不取租约、行为不变。独立PASS：目标65/65、backend1102/1102、desktop1412/1412、3套strict/typecheck/lint过。边界：`cacheWarming:"idle"` 预热 pending 期间 GC 会被延后（`closed:false`），off 后可 GC；30分钟空闲安全上限的持续重排仅源码静态确认，非长时实测；旧 G1/G6 候选与包不含此修复，后续候选需重冻结并经 GitHub fresh CI 取证。

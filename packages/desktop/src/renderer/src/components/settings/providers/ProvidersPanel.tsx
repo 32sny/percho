@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useT } from "../../../i18n";
 import { useSettingsStore } from "../../../stores/settings";
 import { RefreshIcon } from "../../icons";
+import { ModelDiagnostic } from "../../ui/ModelDiagnostic";
 import { CustomProviderForm } from "./CustomProviderForm";
 import { LoginDialog } from "./LoginDialog";
 import { IconAction, ProviderRow } from "./ProviderRow";
@@ -19,6 +20,7 @@ export function ProvidersPanel() {
 	const refreshing = useSettingsStore((s) => s.refreshing);
 	const refreshFromNetwork = useSettingsStore((s) => s.refreshProvidersFromNetwork);
 	const error = useSettingsStore((s) => s.error);
+	const diagnostic = useSettingsStore((s) => s.modelDiagnostic);
 
 	// 每次进入模型分类（本面板挂载）自动联网刷新一次目录（spec D3），手动刷新入口保留。
 	// 触发面 = 组件挂载：分类切换 / 关闭设置重开都会各触发一次；
@@ -30,7 +32,8 @@ export function ProvidersPanel() {
 
 	return (
 		<div>
-			<div className="mb-3 flex gap-1 border-b border-border">
+			<ModelDiagnostic message={diagnostic} />
+			<div className="mb-3 flex w-fit gap-1 border-b border-border">
 				{(["providers", "subagents"] as const).map((id) => (
 					<button
 						key={id}

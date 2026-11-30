@@ -8,6 +8,8 @@ const piMock = vi.hoisted(() => ({
 	getChannelWatchConfig: vi.fn(() => Promise.resolve({ enabled: true })),
 	lanGetStatus: vi.fn(() => Promise.resolve(null)),
 	listProviders: vi.fn(() => Promise.resolve([])),
+	listModels: vi.fn(() => Promise.resolve([])),
+	getModelDiagnostics: vi.fn(async (): Promise<string | null> => null),
 	getModelPrefs: vi.fn(() => Promise.resolve({ hiddenModels: {}, subagentModels: {} })),
 	listSubagents: vi.fn(() => Promise.resolve([])),
 	getContextManagerConfig: vi.fn(() => Promise.resolve({ mode: "evaporation" })),
@@ -18,7 +20,29 @@ const piMock = vi.hoisted(() => ({
 }));
 vi.mock("../api", () => ({ getPi: () => piMock }));
 
+import { useSessionsStore } from "./sessions";
 import { useSettingsStore } from "./settings";
+
+it("本地目录先发布不会阻止较新联网结果清除会话告警", async () => {
+	useSessionsStore.setState({
+		sessions: [
+			{ sessionId: "diagnostic-concurrent", cwd: "/project", active: true, messageCount: 0, createdAt: 1 },
+		],
+	});
+	const finishes: Array<(diagnostic: string | null) => void> = [];
+	piMock.getModelDiagnostics.mockImplementationOnce(() => new Promise((resolve) => finishes.push(resolve)));
+	piMock.getModelDiagnostics.mockImplementationOnce(() => new Promise((resolve) => finishes.push(resolve)));
+	const local = useSettingsStore.getState().refresh();
+	await vi.waitFor(() => expect(finishes).toHaveLength(1));
+	const network = useSettingsStore.getState().refreshProvidersFromNetwork();
+	await vi.waitFor(() => expect(finishes).toHaveLength(2));
+	finishes[0]?.("old warning");
+	await local;
+	expect(useSessionsStore.getState().sessions[0]?.modelDiagnostic).toBe("old warning");
+	finishes[1]?.(null);
+	await network;
+	expect(useSessionsStore.getState().sessions[0]?.modelDiagnostic).toBeNull();
+});
 
 function resetStore() {
 	useSettingsStore.setState({
