@@ -59,9 +59,39 @@ jobs:
           npm exec -w @percho/backend -- tsc
           -p test/tsconfig.session-gc-lease.json
       - name: Backend tests (maxWorkers=2)
-        run: npm exec -w @percho/backend -- vitest run --maxWorkers=2
+        shell: bash
+        run: |
+          set -o pipefail
+          log="${RUNNER_TEMP}/backend-tests.log"
+          npm exec -w @percho/backend -- vitest run \
+            --maxWorkers=2 2>&1 | tee "$log"
+      - name: Surface backend test failures
+        if: failure()
+        shell: bash
+        run: |
+          log="${RUNNER_TEMP}/backend-tests.log"
+          [ -f "$log" ] || exit 0
+          grep -aE "(FAIL|×)" "$log" | head -60 |
+            while IFS= read -r line; do
+              printf '::error::%s\n' "$line"
+            done
       - name: Desktop tests (maxWorkers=2)
-        run: npm exec -w @percho/desktop -- vitest run --maxWorkers=2
+        shell: bash
+        run: |
+          set -o pipefail
+          log="${RUNNER_TEMP}/desktop-tests.log"
+          npm exec -w @percho/desktop -- vitest run \
+            --maxWorkers=2 2>&1 | tee "$log"
+      - name: Surface desktop test failures
+        if: failure()
+        shell: bash
+        run: |
+          log="${RUNNER_TEMP}/desktop-tests.log"
+          [ -f "$log" ] || exit 0
+          grep -aE "(FAIL|×)" "$log" | head -60 |
+            while IFS= read -r line; do
+              printf '::error::%s\n' "$line"
+            done
       - run: npm run build
         env:
           NODE_OPTIONS: "--max-old-space-size=4096"
