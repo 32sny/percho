@@ -478,8 +478,9 @@ export function reduceEvent(state: SessionTranscriptState, event: SessionEvent):
 			};
 			// 乐观回显认领：本次发送已本地插了一条同位置气泡（appendOptimisticUserMessage），
 			// 权威消息到达就**原位替换**（不追加）——气泡不闪、不重排，缩略图换成权威那版。
-			// 判据：存在 pending 用户消息，且它之后**没有再插过用户消息**（中间可能夹了 system 通知行，忽略）；
-			// 只有空闲发送才插 pending，而运行中发送走队列、队列在本次用户消息之后才 drain，所以它一定还尾着。
+			// 判据（对齐上游 #167 簇修复）：权威发布按受理顺序到达；从末尾向前扫，跳过夹入的 system 通知行，
+			// 在连续 pending 尾段里认领**最早**那条——暂停后人工恢复会让多个 pending 共存，认最新一条会乱序。
+			// 不比较文本：模板/skill 展开会改正文，用户也可能确实连发相同内容。
 			// 精确认领优先：托管发送的乐观气泡带 controlMessageId，权威 message_start 同 id 原位替换；
 			// id 不匹配的一律不认领（连续两条相同文本也是两条独立消息，绝不按文本碰）
 			if (event.controlMessageId) {
@@ -495,10 +496,14 @@ export function reduceEvent(state: SessionTranscriptState, event: SessionEvent):
 				}
 				return { ...state, messages: [...state.messages, message] };
 			}
-			const pendingIndex = findLastIndex(state.messages, (m) => m.kind === "user" && m.pending === true);
-			const claimable =
-				pendingIndex >= 0 && !state.messages.slice(pendingIndex + 1).some((m) => m.kind === "user");
-			if (claimable) {
+			let pendingIndex = -1;
+			for (let index = state.messages.length - 1; index >= 0; index--) {
+				const candidate = state.messages[index];
+				if (candidate?.kind !== "user") continue;
+				if (!candidate.pending) break;
+				pendingIndex = index;
+			}
+			if (pendingIndex >= 0) {
 				return {
 					...state,
 					messages: [
