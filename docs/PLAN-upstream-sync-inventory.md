@@ -57,10 +57,10 @@
 - **e1f7d24** feat(charts): 聊天内安全渲染 ECharts —— 待评估
 - **c0af925** feat(search): 会话搜索对话框 —— 待评估
 - **c5c64d9** feat: npm 扩展更新支持+空回复边界 (#210) —— 待评估
-- **64c6310** feat(extensions): 显示已装版本与可用更新 (#146) —— 待评估
-- **749b216** feat: Windows 默认启用 PowerShell (#199) —— 待评估
+- **64c6310** feat(extensions): 显示已装版本与可用更新 (#146) —— 放弃（骑 execution-handlers + remote-runtime 打包体系双面缺席架构，1992 行；核心价值「版本提示」性价比低）
+- **749b216** feat: Windows 默认启用 PowerShell (#199) —— 已落地（7cbbfbf 嫁接：fork PiBackend tools 链路+权限注解层本已就绪，仅补构造传参 2 行）
 - **a2771da** feat(windows): 关闭工作台到系统托盘 —— 待评估
-- **6936b42** feat(projects): 移除项目时保留会话 —— 待评估
+- **6936b42** feat(projects): 移除项目时保留会话 —— 放弃（骑 environment-ui-state/SSH 环境谱系缺席架构，31 文件 +1382；「移除项目保留会话」需求可作 fork 原生立项另议）
 - **d3e0a4e** feat(composer): 待发送消息三卡片堆+引导 (#216) —— 待评估
 - **e3e682c** feat: 会话能量头像重做与扩展、侧栏优化 (#212) —— 待评估
 
@@ -105,3 +105,4 @@
 | 2026-12-09 | 压缩三连 4cda980/1145c7a/6fb7fc9 | 立项移植（m7） | 请求时 host 策略属架构迁移非 cherry-pick；1145c7a 的 reducer 尾段最早 pending 认领修复独立摘出入库 214bc71 |
 | 2026-12-09 | m4 中面簇 | 落 2 / 弃 2 / 转§3 3 | 落：afcf429(03e0438)、78c02ed(a7939bb 结构调和嫁接)；弃：0b9c6dc（组件缺席）、a94df83（fork 平行覆盖）；转复核：92163a9、1781acc、0511afc；验证：typecheck 零错 + desktop 1726/1726 绿 |
 | 2026-12-09 | m4 修复簇收尾 cce3a4d/e118d4f | 落 1 / 弃 1，簇封版 | cce3a4d 嫁接入库 e86ff95（伴生：LoginService.dispose 补齐 75b2036 测试契约；replay/subagent-background 两测试断言适配 fork entryId 不配对设计与 78c02ed 空回复载体语义）；验证：typecheck 三工作区零错 + backend 1274/1274 绿；e118d4f 弃：载体三面缺席。26 条修复簇全部裁决完毕 |
+| 2026-12-09 | m5 首评三小 | 落 1 / 弃 2 | 落：749b216(7cbbfbf 嫁接 2 行；typecheck 三工作区零错)；弃：6936b42（environment-ui-state/SSH 谱系缺席，31 文件 +1382）、64c6310（execution-handlers+remote-runtime 双面缺席，1992 行） |
