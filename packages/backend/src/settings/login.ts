@@ -133,6 +133,12 @@ export class LoginService {
 		if (this.active?.loginId === loginId) this.active.abort.abort();
 	}
 
+	/** 服务收尾：取消进行中的登录流程并释放缓存的 SettingsManager（测试重建/应用退出路径） */
+	dispose(): void {
+		if (this.active) this.cancel(this.active.loginId);
+		this.settingsManager = undefined;
+	}
+
 	private notify(login: ActiveLogin, event: LoginAuthEvent): void {
 		this.deps.send({ loginId: login.loginId, kind: "event", event });
 	}

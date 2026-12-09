@@ -72,8 +72,10 @@ describe("模型生成统计回放", () => {
 			{ outputTokens: 0, durationMs: 500 },
 			undefined,
 		]);
-		expect(result[3]).toMatchObject({ entryId: "m2", tools: [{ id: "t2" }] });
-		expect(result[4]).toMatchObject({ entryId: "m3", text: "", thinking: "", tools: [] });
+		// fork assignEntryIds 设计：拆分片段与空回复不消费 entry 队列（无 fork 按钮/同 ms 碰撞防护），
+		// 不上游 sourceEntryId 注入那套——只断言行位与内容形状。
+		expect(result[3]).toMatchObject({ tools: [{ id: "t2" }] });
+		expect(result[4]).toMatchObject({ text: "", thinking: "", tools: [] });
 	});
 
 	it("无效、失败或缺少耗时的统计不被保留或伪造", () => {

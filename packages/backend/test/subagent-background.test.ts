@@ -210,11 +210,19 @@ describe("BackgroundSubagentManager & percho-subagent-notification", () => {
 			message: { role: "assistant", content: [], timestamp: 2000 },
 		} as never);
 
-		expect(state.messages).toHaveLength(1);
-		expect(state.messages[0]?.kind).toBe("subagent");
-		if (state.messages[0]?.kind === "subagent") {
-			expect(state.messages[0].runs[0]?.status).toBe("done");
-			expect(state.messages[0].runs[0]?.tokens).toBe(321);
+		// 78c02ed 起空 assistant 回复保留为不可见统计载体（turn_end 真实空回复也是一次请求）；
+		// 载体占据流式容器原位（首位），子代理卡片在其后。
+		expect(state.messages).toHaveLength(2);
+		const carrier = state.messages[0];
+		expect(carrier?.kind).toBe("assistant");
+		if (carrier?.kind === "assistant") {
+			expect(carrier.text).toBe("");
+			expect(carrier.tools).toHaveLength(0);
+		}
+		expect(state.messages[1]?.kind).toBe("subagent");
+		if (state.messages[1]?.kind === "subagent") {
+			expect(state.messages[1].runs[0]?.status).toBe("done");
+			expect(state.messages[1].runs[0]?.tokens).toBe(321);
 		}
 
 		// 3. subagent_background_update 事件（中间进度）：刷新 tokens 但不产气泡，且终态不回退
@@ -280,7 +288,8 @@ describe("BackgroundSubagentManager & percho-subagent-notification", () => {
 		const afterDone = progress.messages.find((m) => m.kind === "subagent");
 		expect(afterDone?.kind === "subagent" && afterDone.runs[0]?.status).toBe("done");
 		expect(afterDone?.kind === "subagent" && afterDone.runs[0]?.tokens).toBe(50);
-		expect(progress.messages).toHaveLength(1);
+		// 78c02ed 起 turn_end 空回复保留为统计载体：序列 = 空 assistant 载体 + 子代理卡片两条
+		expect(progress.messages).toHaveLength(2);
 
 		// 4. applyPerchoSubagentNotification 纯函数直接校验
 		const updated = applyPerchoSubagentNotification(

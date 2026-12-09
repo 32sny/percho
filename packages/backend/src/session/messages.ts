@@ -47,6 +47,8 @@ export interface RawMessage {
 	toolName?: string;
 	/** custom 消息的自定义类型（getTodos 扫 todo-reminder 恢复消息用） */
 	customType?: string;
+	/** 仅由当前分支的 context_edit 事实派生，不采信 message 的同名持久字段。 */
+	sourceErrorOmitted?: boolean;
 	/** LLM 停因（assistant 消息；"error" 时历史回放产错误卡；旧会话文件无此字段 → undefined） */
 	stopReason?: string;
 	/** 模型输出用量与生成耗时，旧记录可能缺失。 */
@@ -293,9 +295,18 @@ export function toBranchSessionMessages(
 ): SessionMessage[] {
 	// 摊平成「消息 + 压缩标记」混合流后再走 toSessionMessages：toolResult 靠 toolCallId 配对，
 	// 标记插在中间不影响回填；assignEntryIds 只认 user/assistant，自动跳过标记
+	// SDK 重试/恢复会保留失败原文，并用 context_edit(null) 持久省略该次尝试：
+	// 只影响最终错误卡判定，不把上下文投影的删改应用到完整 UI 历史。
+	const omitted = new Set<string>();
+	for (const entry of branch) {
+		if (entry.type !== "context_edit") continue;
+		if (entry.replacement === null) omitted.add(entry.targetId);
+		else omitted.delete(entry.targetId);
+	}
 	const raw: unknown[] = [];
 	for (const entry of branch) {
-		if (entry.type === "message") raw.push(entry.message);
+		if (entry.type === "message")
+			raw.push({ ...entry.message, sourceErrorOmitted: omitted.has(entry.id) });
 		else if (entry.type === "compaction") raw.push(compactionMarker(entry));
 		else if (
 			entry.type === "custom_message" &&
@@ -467,6 +478,7 @@ export function toSessionMessages(rawMessages: readonly unknown[]): SessionMessa
 				images: [],
 				timestamp: raw.timestamp ?? Date.now(),
 				...(raw.stopReason ? { stopReason: raw.stopReason } : {}),
+				...(raw.stopReason === "error" && raw.sourceErrorOmitted === true ? { errorOmitted: true } : {}),
 				...(typeof raw.errorMessage === "string" && raw.errorMessage.length > 0
 					? { errorMessage: raw.errorMessage }
 					: {}),
