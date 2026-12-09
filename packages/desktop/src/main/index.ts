@@ -85,6 +85,8 @@ app.whenReady().then(async () => {
 	});
 
 	backend = new PiBackend({
+		// Windows 默认启用 PowerShell（SDK 默认只有 bash，Windows 上大概率没装）；其余平台沿用 SDK 默认
+		tools: process.platform === "win32" ? ["read", "bash", "powershell", "edit", "write"] : undefined,
 		// 桌面端集成：UI 插件技能目录 + 内置协作 skill 目录（均随包分发）+ 系统提示词段落
 		// MCP OAuth 授权页交给系统浏览器（官方内置 mcp 扩展用；缺省则扩展自行回落到平台默认浏览器）
 		openExternal: (url) => shell.openExternal(url),
