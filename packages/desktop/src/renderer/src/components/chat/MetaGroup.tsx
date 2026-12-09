@@ -7,6 +7,7 @@ import { thinkingViewKey } from "../../lib/session-view-keys";
 import { ExpandArrowIcon } from "../icons";
 import { DeferredDetails } from "../ui/DeferredDetails";
 import { SelectableText } from "../ui/SelectableText";
+import { AskUserReceiptView } from "./AskUserReceiptView";
 import { summaryLabel } from "./meta-summary-label";
 import { type LivePreviewItem, PreviewTicker } from "./PreviewTicker";
 import { ToolCallCard } from "./ToolCallCard";
@@ -125,6 +126,12 @@ export const MetaGroup = memo(function MetaGroup({
 			) : null,
 			...item.tools.map((tool) => <ToolCallCard key={tool.key} tool={tool} />),
 		]);
+	// 问答回执放在组下方、折叠之外（工具报错时 reducer 不写回执）
+	const receipts = items.flatMap((item) =>
+		item.tools.flatMap((tool) =>
+			tool.askUser ? [<AskUserReceiptView key={`receipt:${tool.key}`} receipt={tool.askUser} />] : [],
+		),
+	);
 	// orb 状态（名字是包的渲染器名，与我们的语义不同名）：
 	// tool 运行中 → connecting（星座连线 + 信号跑边）
 	// 纯 thinking → working（粒子轨道，转速更快）
@@ -170,7 +177,12 @@ export const MetaGroup = memo(function MetaGroup({
 	const hasShowImage = items.some((item) => item.tools.some((tool) => tool.name === "show_image"));
 	const showWrapper = count >= 2 || shownWorking || subagentCount > 0 || hasShowImage;
 	if (!showWrapper) {
-		return <div className="-mb-4 flex flex-col gap-1.5">{content()}</div>;
+		return (
+			<div className="-mb-4 flex flex-col gap-1.5">
+				{content()}
+				{receipts}
+			</div>
+		);
 	}
 
 	return (
@@ -235,6 +247,7 @@ export const MetaGroup = memo(function MetaGroup({
 			>
 				{content}
 			</DeferredDetails>
+			{receipts.length > 0 && <div className="mt-1.5 flex flex-col gap-3">{receipts}</div>}
 		</div>
 	);
 }, metaGroupPropsEqual);

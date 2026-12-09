@@ -4,6 +4,7 @@ import { getPi } from "../../api";
 import { useT } from "../../i18n";
 import { useTranscriptStore } from "../../stores/transcript";
 import { ClockIcon, FileTextIcon, HelpIcon, PencilIcon } from "../icons";
+import { AskUserCard } from "./AskUserCard";
 
 /** 退出动画时长，与 globals.css 的 dock-exit（approval-exit）同步 */
 const EXIT_MS = 150;
@@ -14,6 +15,7 @@ const KIND_GLYPH = {
 	editor: FileTextIcon,
 	// confirm 与 select 同为提问语义（accent 问号），琥珀三角只保留给权限审批（D2 双身份）
 	confirm: HelpIcon,
+	questions: HelpIcon,
 } as const;
 
 function GhostAction({
@@ -110,9 +112,9 @@ export function InteractionDock({ sessionId }: { sessionId: string | null }) {
 		return () => clearTimeout(timer);
 	}, [request, shown]);
 
-	// 聚焦：select/confirm 聚卡容器（吃方向键/数字/Enter），input/editor 聚输入件
+	// 聚焦：select/confirm 聚卡容器（吃方向键/数字/Enter），input/editor 聚输入件；questions 卡自己聚焦
 	useEffect(() => {
-		if (!shown || leaving) return;
+		if (!shown || leaving || shown.kind === "questions") return;
 		if (shown.kind === "input") inputRef.current?.focus();
 		else if (shown.kind === "editor") editorRef.current?.focus();
 		else cardRef.current?.focus();
@@ -203,6 +205,16 @@ export function InteractionDock({ sessionId }: { sessionId: string | null }) {
 						<HeadMeta request={shown} queueCount={queueCount} />
 					</div>
 
+					{shown.kind === "questions" && (
+						<AskUserCard
+							questions={shown.questions ?? []}
+							queueCount={queueCount}
+							disabled={sending}
+							onRespond={(answer) => void respond(answer)}
+							onClose={() => void respond({ cancelled: true })}
+						/>
+					)}
+
 					{shown.kind === "select" && (
 						<div className="-mx-1.5 flex flex-col gap-px">
 							{options.map((option, i) => (
@@ -251,6 +263,7 @@ export function InteractionDock({ sessionId }: { sessionId: string | null }) {
 						<p className="rounded-lg bg-hover px-2.5 py-1.5 text-ui-12 break-all text-err">{error}</p>
 					)}
 
+					{shown.kind !== "questions" && (
 					<div className="flex items-center gap-0.5">
 						<span className="text-ui-11 text-ink-faint">{hint}</span>
 						<div className="ml-auto flex items-center gap-0.5">
@@ -289,6 +302,7 @@ export function InteractionDock({ sessionId }: { sessionId: string | null }) {
 							)}
 						</div>
 					</div>
+					)}
 				</div>
 			</div>
 		</div>

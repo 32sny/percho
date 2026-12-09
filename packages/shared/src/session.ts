@@ -1,4 +1,5 @@
 import type { AgentSessionEvent as PiAgentSessionEvent } from "@earendil-works/pi-coding-agent";
+import type { AskUserReceipt } from "./ask-user";
 import type { ComposerDocument } from "./composer-document";
 import type { MessageControlUpdateEvent } from "./message-control";
 import type { ModelGenerationStats } from "./model-generation";
@@ -249,6 +250,8 @@ export interface SessionToolCall {
 	output: string;
 	/** unified patch（仅 edit 工具成功时从 toolResult.details.patch 提取；历史回放 diff 侧栏用） */
 	diff?: string;
+	/** ask_user 成功结束时的问答回执（聊天记录在工具组下方显示） */
+	askUser?: AskUserReceipt;
 	/** 工具执行结束时刻（jsonl toolResult entry 的 timestamp；历史回放轮次计时用） */
 	endedAt?: number;
 	isError: boolean;

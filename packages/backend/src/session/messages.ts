@@ -2,6 +2,7 @@ import { parseSessionEntries, type SessionEntry, type SessionManager } from "@ea
 import {
 	applyPerchoSubagentNotification,
 	applySubagentNotification,
+	ASK_USER_TOOL_NAME,
 	composerDocumentText,
 	extractSubagentRuns,
 	type ImageInput,
@@ -13,6 +14,7 @@ import {
 	parseSubagentNotification,
 	previewExcerpt,
 	readComposerDocument,
+	readAskUserReceipt,
 	type SessionMessage,
 	type SessionNavigationEntry,
 	type SessionToolCall,
@@ -499,6 +501,12 @@ export function toSessionMessages(rawMessages: readonly unknown[]): SessionMessa
 				if (tool.name === "edit" && !tool.isError) {
 					const patch = (raw.details as { patch?: unknown } | undefined)?.patch;
 					if (typeof patch === "string" && patch.length > 0) tool.diff = patch;
+				}
+				// ask_user：问答回执进 SessionToolCall.askUser（聊天记录工具组下方回执卡数据源）
+				if (tool.name === ASK_USER_TOOL_NAME) {
+					delete tool.askUser;
+					const receipt = !tool.isError ? readAskUserReceipt(raw.details) : null;
+					if (receipt) tool.askUser = receipt;
 				}
 				// show_image：图片从 details 提取为独立图片消息（紧随其 assistant 消息之后）
 				if (tool.name === "show_image" && !tool.isError) {

@@ -1,3 +1,4 @@
+import { ASK_USER_TOOL_NAME, readAskUserReceipt } from "../ask-user";
 import { composerDocumentText, readComposerDocument } from "../composer-document";
 import { buildStreamGuardUiError, type UiError } from "../errors";
 import { modelGenerationStats } from "../model-generation";
@@ -660,12 +661,18 @@ export function reduceEvent(state: SessionTranscriptState, event: SessionEvent):
 			}
 			// edit 工具成功 → 存 unified patch（turn-diff chip / diff 侧栏数据源）
 			const editPatch = event.toolName === "edit" && !event.isError ? extractEditPatch(event.result) : null;
+			// ask_user 成功 → 存问答回执（工具组下方回执卡数据源；报错轮不写）
+			const askUserReceipt =
+				event.toolName === ASK_USER_TOOL_NAME && !event.isError
+					? readAskUserReceipt((event.result as { details?: unknown } | undefined)?.details)
+					: null;
 			const tools = patchStreamingTool(streaming.tools, event.toolCallId, (t) => ({
 				...t,
 				state: (event.isError ? "error" : "done") as "error" | "done",
 				// 执行结束时刻（轮次计时 deriveTurnTimings 的结束分量）
 				endedAt: Date.now(),
 				...(editPatch ? { diff: editPatch } : {}),
+				...(askUserReceipt ? { askUser: askUserReceipt } : {}),
 			}));
 			// show_image：图片先入 pendingImages 缓冲，turn_end 固化时排在 assistant 消息之后
 			const shown = event.toolName === "show_image" && !event.isError ? extractShowImage(event.result) : null;

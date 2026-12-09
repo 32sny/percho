@@ -51,7 +51,7 @@
 - side 分支附加：a01485c / 4a95f38（SSH 身份加固）—— 待评估
 
 ### 2.2 高价值独立特性
-- **ab181ba** feat(ask-user): 内置 ask_user 提问工具+卡片+回执 (#219) —— 待评估
+- **ab181ba** feat(ask-user): 内置 ask_user 提问工具+卡片+回执 (#219) —— 选择性嫁接落地（剥离遥测/交互重载恢复，见决策记录 2026-12-09）
 - **7ff0783** feat(settings): 联网搜索独立凭据进模型页、子代理/工具卡片化 (#217) —— 待评估
 - **50ebd70** feat(sessions): 安全归档+分页目录 (#118)(#169) —— 待评估
 - **e1f7d24** feat(charts): 聊天内安全渲染 ECharts —— 待评估
@@ -106,3 +106,4 @@
 | 2026-12-09 | m4 中面簇 | 落 2 / 弃 2 / 转§3 3 | 落：afcf429(03e0438)、78c02ed(a7939bb 结构调和嫁接)；弃：0b9c6dc（组件缺席）、a94df83（fork 平行覆盖）；转复核：92163a9、1781acc、0511afc；验证：typecheck 零错 + desktop 1726/1726 绿 |
 | 2026-12-09 | m4 修复簇收尾 cce3a4d/e118d4f | 落 1 / 弃 1，簇封版 | cce3a4d 嫁接入库 e86ff95（伴生：LoginService.dispose 补齐 75b2036 测试契约；replay/subagent-background 两测试断言适配 fork entryId 不配对设计与 78c02ed 空回复载体语义）；验证：typecheck 三工作区零错 + backend 1274/1274 绿；e118d4f 弃：载体三面缺席。26 条修复簇全部裁决完毕 |
 | 2026-12-09 | m5 首评三小 | 落 1 / 弃 2 | 落：749b216(7cbbfbf 嫁接 2 行；typecheck 三工作区零错)；弃：6936b42（environment-ui-state/SSH 谱系缺席，31 文件 +1382）、64c6310（execution-handlers+remote-runtime 双面缺席，1992 行） |
+| 2026-12-09 | m5 ab181ba ask_user | 选择性嫁接落地 | 三层落地：shared 契约+回执投影、backend 工具+宿主 questions 分支+子代理排除、renderer 提问卡片+MetaGroup 回执+工具摘要+i18n；剥离遥测(stats.percho.org/hb)与交互重载恢复；宿主非法应答对齐上游语义（抛错且保持 pending）；契约守卫三方对齐（UIToolCall.askUser 同步 SPEC.md/percho-ui.d.ts），displayName 运行时集补 ask_user。验证：typecheck 三包零错；新增测试 32/32 过（backend 16 + renderer 16）；shared 37/37、契约守卫 5/5；两包全量套件疑犯 6 例孤立串行全过（并行跑超时抖动定案） |

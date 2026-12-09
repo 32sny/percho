@@ -1,8 +1,11 @@
-import type {
-	ExtensionDialogKind,
-	ExtensionDialogRequest,
-	ExtensionDialogResolved,
-	ExtensionDialogRespond,
+import {
+	type AskUserAnswer,
+	type AskUserQuestion,
+	type ExtensionDialogKind,
+	type ExtensionDialogRequest,
+	type ExtensionDialogResolved,
+	type ExtensionDialogRespond,
+	normalizeAskUserAnswers,
 } from "@percho/shared";
 
 /** 请求分发回调（PiBackend 注入 → IPC → renderer 停靠槽），仿 PermissionGate responder */
@@ -17,6 +20,7 @@ export interface ExtensionDialogFields {
 	options?: string[];
 	placeholder?: string;
 	prefill?: string;
+	questions?: AskUserQuestion[];
 }
 
 /** 对齐 SDK ExtensionUIDialogOptions（types.d.ts）；blockedKind 仅为提示（SDK 1.7.0 新增），不影响结算语义 */
@@ -26,17 +30,26 @@ export interface ExtensionDialogOpts {
 	blockedKind?: string;
 }
 
+type DialogValue = string | boolean | AskUserAnswer[] | undefined;
+
 /** 各 kind 的契约取消值（spec D3 诚实取消：永不伪造「第一项/空串」当用户输入） */
-const CANCEL_VALUE: Record<ExtensionDialogKind, string | boolean | undefined> = {
+const CANCEL_VALUE: Record<ExtensionDialogKind, DialogValue> = {
 	select: undefined,
 	input: undefined,
 	editor: undefined,
 	confirm: false,
+	questions: undefined,
 };
+
+/** askQuestions 的结算结果：作答 / 用户关闭卡片（agent 自主继续）/ 工具中止或会话关闭 */
+export type AskQuestionsResult =
+	| { status: "answered"; answers: AskUserAnswer[] }
+	| { status: "dismissed" }
+	| { status: "cancelled" };
 
 interface PendingEntry {
 	request: ExtensionDialogRequest;
-	resolve: (value: string | boolean | undefined) => void;
+	resolve: (result: { value: DialogValue; reason: ExtensionDialogResolved["reason"] }) => void;
 	timer: ReturnType<typeof setTimeout> | undefined;
 	signal: AbortSignal | undefined;
 	onAbort: (() => void) | undefined;
@@ -74,6 +87,24 @@ export class ExtensionDialogHost {
 		fields: ExtensionDialogFields,
 		opts?: ExtensionDialogOpts,
 	): Promise<string | boolean | undefined> {
+		return this.open(kind, fields, opts).then(({ value }) =>
+			typeof value === "string" || typeof value === "boolean" ? value : undefined,
+		);
+	}
+
+	/** 内置 ask_user：阻塞等用户作答。用户主动关闭卡片 = dismissed（agent 自主继续），不是取消 */
+	async askQuestions(questions: AskUserQuestion[], signal?: AbortSignal): Promise<AskQuestionsResult> {
+		const { value, reason } = await this.open("questions", { title: "", questions }, { signal });
+		if (Array.isArray(value)) return { status: "answered", answers: value };
+		return reason === "answered" ? { status: "dismissed" } : { status: "cancelled" };
+	}
+
+	/** 统一打开入口：注册 pending、分发请求事件，直到应答/超时/中止/会话关闭结算 */
+	private open(
+		kind: ExtensionDialogKind,
+		fields: ExtensionDialogFields,
+		opts?: ExtensionDialogOpts,
+	): Promise<{ value: DialogValue; reason: ExtensionDialogResolved["reason"] }> {
 		const id = `dlg-${this.sessionId}-${this.seq++}`;
 		const request: ExtensionDialogRequest = {
 			id,
@@ -84,13 +115,14 @@ export class ExtensionDialogHost {
 			...(fields.options !== undefined ? { options: fields.options } : {}),
 			...(fields.placeholder !== undefined ? { placeholder: fields.placeholder } : {}),
 			...(fields.prefill !== undefined ? { prefill: fields.prefill } : {}),
+			...(fields.questions !== undefined ? { questions: fields.questions } : {}),
 			...(opts?.timeout !== undefined ? { timeoutMs: opts.timeout } : {}),
 			requestedAt: Date.now(),
 		};
 		// 请求到达前已中止：不 dispatch，直接按取消结算（诚实取消，fail-closed）
 		if (opts?.signal?.aborted) {
 			this.listeners.onResolved({ sessionId: this.sessionId, requestId: id, reason: "aborted" });
-			return Promise.resolve(CANCEL_VALUE[kind]);
+			return Promise.resolve({ value: CANCEL_VALUE[kind], reason: "aborted" });
 		}
 		return new Promise((resolve) => {
 			const entry: PendingEntry = {
@@ -123,15 +155,23 @@ export class ExtensionDialogHost {
 		}
 		if (entry.request.kind === "confirm") {
 			this.settle(requestId, "answered", "confirmed" in answer && answer.confirmed === true);
-		} else {
-			this.settle(
-				requestId,
-				"answered",
-				"value" in answer && typeof answer.value === "string"
-					? answer.value
-					: CANCEL_VALUE[entry.request.kind],
-			);
+			return;
 		}
+		if (entry.request.kind === "questions") {
+			// 不合法的应答（标签不属选项/条数不符）抛错且不结算：卡片保持待回答，让用户改正
+			if ("answers" in answer && entry.request.questions) {
+				const answers = normalizeAskUserAnswers(entry.request.questions, answer.answers);
+				this.settle(requestId, "answered", answers);
+			}
+			return;
+		}
+		this.settle(
+			requestId,
+			"answered",
+			"value" in answer && typeof answer.value === "string"
+				? answer.value
+				: CANCEL_VALUE[entry.request.kind],
+		);
 	}
 
 	/** 当前未结算请求快照（观测口；对齐上游 listPending，测试与调试用） */
@@ -145,18 +185,14 @@ export class ExtensionDialogHost {
 	}
 
 	/** 统一结算出口：resolve + 广播 resolved；重复 settle 幂等 */
-	private settle(
-		requestId: string,
-		reason: ExtensionDialogResolved["reason"],
-		value?: string | boolean,
-	): void {
+	private settle(requestId: string, reason: ExtensionDialogResolved["reason"], value?: DialogValue): void {
 		const entry = this.pending.get(requestId);
 		if (!entry || entry.settled) return;
 		entry.settled = true;
 		if (entry.timer !== undefined) clearTimeout(entry.timer);
 		if (entry.signal && entry.onAbort) entry.signal.removeEventListener("abort", entry.onAbort);
 		this.pending.delete(requestId);
-		entry.resolve(value !== undefined ? value : CANCEL_VALUE[entry.request.kind]);
+		entry.resolve({ value: value !== undefined ? value : CANCEL_VALUE[entry.request.kind], reason });
 		this.listeners.onResolved({
 			sessionId: entry.request.sessionId,
 			requestId,

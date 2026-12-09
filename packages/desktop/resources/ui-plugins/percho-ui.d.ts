@@ -110,6 +110,11 @@ declare module "@percho/plugin-api" {
 		error?: string;
 	}
 
+	/** ask_user 成功结束时的问答回执：dismissed=用户关闭提问；rows=逐题答案（selected 为所选标签，custom 为自行撰写） */
+	export type AskUserReceipt =
+		| { dismissed: true }
+		| { rows: Array<{ header: string; question: string; selected: string[]; custom?: string }> };
+
 	export interface UIToolCall {
 		key: string;
 		id: string;
@@ -120,6 +125,7 @@ declare module "@percho/plugin-api" {
 		blockIndex?: number;
 		diff?: string;
 		endedAt?: number;
+		askUser?: AskUserReceipt;
 	}
 
 	export type SubagentRunStatus = "running" | "queued" | "done" | "error" | "aborted";

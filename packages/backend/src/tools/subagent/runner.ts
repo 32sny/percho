@@ -10,6 +10,7 @@ import {
 	SettingsManager,
 } from "@earendil-works/pi-coding-agent";
 import {
+	ASK_USER_TOOL_NAME,
 	isThinkingLevel,
 	type PermissionMode,
 	type SubagentRunSummary,
@@ -297,7 +298,10 @@ export async function runSubagent(deps: RunSubagentDeps, input: RunSubagentInput
 	const childSettings = SettingsManager.create(input.cwd, agentDir, {
 		projectTrusted: input.projectTrusted,
 	});
-	const safeTools = input.agent.tools.filter((name) => name !== "subagent" && !name.startsWith("subagent_"));
+	// ask_user 只留给主会话（只有主会话能停下来问用户）；即使自定义 agent 显式列出也拦截
+	const safeTools = input.agent.tools.filter(
+		(name) => name !== "subagent" && !name.startsWith("subagent_") && name !== ASK_USER_TOOL_NAME,
+	);
 	const customTools = safeTools.includes("webfetch") ? [makeWebFetchTool()] : [];
 	const resourceLoader = new DefaultResourceLoader({
 		cwd: input.cwd,

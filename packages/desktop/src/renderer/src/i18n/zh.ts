@@ -242,6 +242,14 @@ export const zh = {
 		hintPermissionDir: "Enter {allowOnce} · A {always} · D {dir} · Esc {deny}",
 		timedOutNote: "超时未应答将按「取消」处理",
 		prefillNote: "扩展「{source}」填入了一段草稿",
+		askUser: {
+			customPlaceholder: "或自行撰写回复",
+			skip: "跳过",
+			next: "下一题",
+			previous: "上一题",
+			close: "关闭",
+			multiSelect: "可多选",
+		},
 	},
 	trust: {
 		title: "信任此项目文件夹？",
@@ -264,6 +272,12 @@ export const zh = {
 		scrollToBottom: "回到底部",
 		historyLoadFailed: "无法加载更早的消息。",
 		historyRetry: "重试",
+		askUser: {
+			answered: "你回答了 {count} 个问题",
+			dismissed: "你关闭了提问，Agent 按自己的判断继续",
+			skipped: "已跳过",
+			separator: "、",
+		},
 		thinking: "思考过程",
 		thinkingPreview: "思考中",
 		working: "工作中",
@@ -333,6 +347,8 @@ export const zh = {
 	},
 	tool: {
 		running: "运行中…",
+		/** ask_user 折叠摘要（多题时附加题数） */
+		askUserSummary: "{header} 等 {count} 题",
 		names: {
 			read: "读取",
 			edit: "编辑",
@@ -346,6 +362,7 @@ export const zh = {
 			codemode: "组合执行",
 			show_image: "展示图片",
 			todo: "更新任务清单",
+			ask_user: "提问",
 			subagent: "子代理",
 			channel_subscribe: "订阅频道",
 			channel_unsubscribe: "退订频道",

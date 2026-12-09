@@ -33,6 +33,7 @@ interface UIToolCall {
 	blockIndex?: number;
 	diff?: string;     // edit成功后的unified patch（可选）
 	endedAt?: number;  // 执行结束时间戳（可选）
+	askUser?: AskUserReceipt;  // ask_user成功后的问答回执（可选）
 }
 
 interface SubagentRunSummary {

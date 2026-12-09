@@ -200,6 +200,7 @@ import {
 	type SubagentRunHandle,
 } from "./tools/subagent";
 import { applySubagentMutex, resolveSubagentPreferBuiltin } from "./tools/subagent/mutex";
+import { makeAskUserTool } from "./tools/ask-user";
 import { makeSubagentRelationsExtension } from "./tools/subagent-relations";
 import { makeTodoTool } from "./tools/todo";
 import { makeTodoReminderExtension } from "./tools/todo-reminder";
@@ -550,7 +551,7 @@ export class PiBackend {
 		}
 	}
 
-	/** 自定义工具 = 调用方传入的 + 内置 webfetch（webFetch:false 关闭）+ show_image + todo + subagent */
+	/** 自定义工具 = 调用方传入的 + 内置 webfetch（webFetch:false 关闭）+ show_image + todo + ask_user + subagent */
 	private buildCustomTools(
 		gate: PermissionGate,
 		preferBuiltin: boolean,
@@ -564,6 +565,8 @@ export class PiBackend {
 		}
 		tools.push(makeShowImageTool());
 		tools.push(makeTodoTool());
+		// 内置 ask_user：每会话弹窗宿主按 sessionId 取（取不到 = 非交互会话，工具报错）
+		tools.push(makeAskUserTool((sessionId) => this.registry.get(sessionId)?.dialogs));
 		if (preferBuiltin) {
 			const backgroundBridge = getParentSessionId
 				? {

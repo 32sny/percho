@@ -16,6 +16,7 @@ const BUILTIN_TOOL_NAMES = new Set<string>([
 	"codemode",
 	"show_image",
 	"todo",
+	"ask_user",
 	"subagent",
 	"channel_subscribe",
 	"channel_unsubscribe",

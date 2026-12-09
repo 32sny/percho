@@ -245,6 +245,14 @@ export const en: Messages = {
 		hintPermissionDir: "Enter {allowOnce} · A {always} · D {dir} · Esc {deny}",
 		timedOutNote: 'Times out to "cancel" if unanswered',
 		prefillNote: 'Extension "{source}" filled the draft',
+		askUser: {
+			customPlaceholder: "Or write your own answer",
+			skip: "Skip",
+			next: "Next",
+			previous: "Previous",
+			close: "Close",
+			multiSelect: "Select all that apply",
+		},
 	},
 	permission: {
 		deny: "Deny",
@@ -276,6 +284,12 @@ export const en: Messages = {
 		scrollToBottom: "Back to bottom",
 		historyLoadFailed: "Could not load earlier messages.",
 		historyRetry: "Retry",
+		askUser: {
+			answered: "Your answers ({count})",
+			dismissed: "You dismissed the questions; the agent continues on its own judgment",
+			skipped: "Skipped",
+			separator: ", ",
+		},
 		thinking: "Thinking",
 		thinkingPreview: "Thinking",
 		working: "Working",
@@ -345,6 +359,8 @@ export const en: Messages = {
 	},
 	tool: {
 		running: "Running…",
+		/** ask_user collapsed summary (question count appended when multiple) */
+		askUserSummary: "{header} · {count} questions",
 		names: {
 			read: "Read",
 			edit: "Edit",
@@ -358,6 +374,7 @@ export const en: Messages = {
 			codemode: "Run script",
 			show_image: "Show_image",
 			todo: "Todo",
+			ask_user: "Ask user",
 			subagent: "Subagent",
 			channel_subscribe: "Channel_subscribe",
 			channel_unsubscribe: "Channel_unsubscribe",
