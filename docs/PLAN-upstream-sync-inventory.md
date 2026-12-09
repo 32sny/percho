@@ -18,29 +18,29 @@
 
 | 提交 | 摘要 | 状态 |
 |---|---|---|
-| e118d4f | fix(ui): preserve failure boundaries and scoped catalog recovery | 待评估 |
-| cce3a4d | fix(chat): hide recovered retry failures in history | 待评估 |
-| 0511afc | fix(ui): polish chat controls and session catalog status | 待评估 |
-| 0b9c6dc | fix(chat): live status animating across window focus (#186) | 待评估 |
-| 6fb7fc9 | fix: request retries to five with exponential backoff | 待评估 |
-| 4428e79 | fix: 首次启动迁移容错 (#183) | 待评估 |
-| 92163a9 | fix(mcp): 运行状态与重连+精简设置界面 (#182) | 待评估 |
-| 96a6b58 | fix(desktop): register background protocol before startup (#180) | 待评估 |
-| 78c02ed | fix: stabilize message collapse + per-turn token speed (#173) | 待评估 |
-| b4bd233 | fix: missing replies / stuck Thinking after GC reopen (#166) | 待评估 |
-| 31516fb | fix: platform file manager in path menu (#160) | 待评估 |
-| afcf429 | fix: streaming fences degrading to bare pre (#159) | 待评估 |
-| 1145c7a | fix: don't reuse another model's context usage after switch (#167) | 待评估 |
-| 6c0607f | fix: code block copy button on single-line blocks (#162) | 待评估 |
-| 526da85 | fix: collapse user messages with references (#155) | 待评估 |
-| a97da74 | fix: clear retry hint on resumed output + reconnect UI | 待评估 |
-| 75b2036 | fix: persist device ID for OpenAI subscription login (#150) | 待评估 |
-| a94df83 | fix: stream subagent events only while viewing (#148) | 待评估 |
-| 1781acc | fix: 输入框粘贴文件走原生路径 (#123) | 待评估 |
-| ee93957 | fix: Markdown 表格优化+代码块空行 (#137) | 待评估 |
-| 4cda980 | fix: 模型请求前检查压缩并安全暂停恢复 (#136) | 待评估（与 fork compaction 面重叠，细查） |
-| 3506396 | fix: cached remote sessions while SSH offline (#129) | 待评估（依赖 SSH 特性） |
-| f1a0585 | fix: download Electron binary in postinstall (#115) | 待评估（本轮已手动补过同类问题） |
+| e118d4f | fix(ui): preserve failure boundaries and scoped catalog recovery | 放弃（载体三面缺席：live-transcript/catalog-status/session-catalog，骑上游 live transcript 架构） |
+| cce3a4d | fix(chat): hide recovered retry failures in history | 已落地（e86ff95 手工嫁接：context_edit(null) 省略集预扫 → errorOmitted 标记 → mapping recovered 反扫门控；弃上游 historyId/live-transcript 载体） |
+| 0511afc | fix(ui): polish chat controls and session catalog status | 放弃（转§3复核：catalog-worker/session-catalog fork 缺席，骑上游 catalog 架构） |
+| 0b9c6dc | fix(chat): live status animating across window focus (#186) | 放弃（fork 无 ActivityStatusRow 组件，实质全在缺席面） |
+| 6fb7fc9 | fix: request retries to five with exponential backoff | 立项移植（m7 压缩 host 策略簇） |
+| 4428e79 | fix: 首次启动迁移容错 (#183) | 放弃（runtime/environment 专属架构面已弃） |
+| 92163a9 | fix(mcp): 运行状态与重连+精简设置界面 (#182) | 放弃（转§3复核：execution-handlers 缺席、两家 MCP 谱系不同） |
+| 96a6b58 | fix(desktop): register background protocol before startup (#180) | 放弃（fork 已在启动窗前注册 pi-bg；其余为上游专属启动逻辑） |
+| 78c02ed | fix: stabilize message collapse + per-turn token speed (#173) | 已落地（a7939bb 调和：摘 generation 统计/空回复保留/失败轮 entry 配对，弃 scripts/remote-runtime 与上游 historyId 架构） |
+| b4bd233 | fix: missing replies / stuck Thinking after GC reopen (#166) | 放弃（fork GC 重开自愈路径平行覆盖） |
+| 31516fb | fix: platform file manager in path menu (#160) | 已落地（239f2c1 调和：保留 fork resolvePath API + 平台文案） |
+| afcf429 | fix: streaming fences degrading to bare pre (#159) | 已落地（03e0438 调和：fork JSX runtime 注释 + markstream inline） |
+| 1145c7a | fix: don't reuse another model's context usage after switch (#167) | 立项移植（m7）；reducer 尾段最早 pending 认领修复单独摘出入库 214bc71 |
+| 6c0607f | fix: code block copy button on single-line blocks (#162) | 已落地（fee39ee） |
+| 526da85 | fix: collapse user messages with references (#155) | 放弃（fork UserMessageText 已实现引用内联折叠） |
+| a97da74 | fix: clear retry hint on resumed output + reconnect UI | 已落地（f61775d 调和：弃上游 summary/delay props） |
+| 75b2036 | fix: persist device ID for OpenAI subscription login (#150) | 已落地 |
+| a94df83 | fix: stream subagent events only while viewing (#148) | 放弃（fork 平行实现已覆盖：emitSubagentEvent forward 门 + renderer 焦点订阅） |
+| 1781acc | fix: 输入框粘贴文件走原生路径 (#123) | 放弃（转§3复核：composer 分解不同，771 行需专项调和） |
+| ee93957 | fix: Markdown 表格优化+代码块空行 (#137) | 已落地（调和：保 fork Markdown 结构+parseOptions，弃 FilePathMenu 分支） |
+| 4cda980 | fix: 模型请求前检查压缩并安全暂停恢复 (#136) | 立项移植（m7：请求时 host 策略替换 fork agent_settled 守卫，需专项迁移） |
+| 3506396 | fix: cached remote sessions while SSH offline (#129) | 放弃（依赖 SSH 特性，fork 无） |
+| f1a0585 | fix: download Electron binary in postinstall (#115) | 放弃（本轮已手动补同类问题） |
 
 ## 2. 特性簇（44，按建议优先级）
 
@@ -82,6 +82,7 @@
 ## 3. 平行实现区（高冲突，逐案裁决）
 
 - **channels**：上游 76db39d / 6056692 / 827d50f / 2e9aa73 / 9442043 / 45615b7 / a255116 / e8c5e04（特性+重构簇）vs 本地 channel-watch 体系（测试全绿）——裁决：逐案语义比对
+- **m4 转入**：92163a9（MCP 运行态/重连）、1781acc（composer 粘贴文件原生路径）、0511afc（会话目录状态）——均骑上游专属架构或分解不同，逐案语义比对
 - **minimap/长会话渲染**：上游 ac5f545 vs 本地 MessageRail 导航——裁决：语义比对后 adopt/keep/merge
 - **subagent 体系**：上游 859c318 / 63d1471 / 6e992ba / 6ba1721 / c82a0b5 / 073d1c5 / a10c072 / 52cec06 / 71d10ed / 0fd3905 / 6d0aa0b / 6ca5e3f vs 本地子代理体系——裁决：深度重叠，最后处理
 
@@ -100,3 +101,7 @@
 | 日期 | 条目 | 裁决 | 备注 |
 |---|---|---|---|
 | 2026-12-08 | 清单建立 | —— | 146 提交归类完成；补丁收敛面确认 |
+| 2026-12-09 | m4 低风险批 | 落 5 / 弃 3 | 落：ee93957、75b2036、a97da74(f61775d)、6c0607f(fee39ee)、31516fb(239f2c1)；弃：526da85、b4bd233、96a6b58（fork 平行/已覆盖）；typecheck 三工作区零错 |
+| 2026-12-09 | 压缩三连 4cda980/1145c7a/6fb7fc9 | 立项移植（m7） | 请求时 host 策略属架构迁移非 cherry-pick；1145c7a 的 reducer 尾段最早 pending 认领修复独立摘出入库 214bc71 |
+| 2026-12-09 | m4 中面簇 | 落 2 / 弃 2 / 转§3 3 | 落：afcf429(03e0438)、78c02ed(a7939bb 结构调和嫁接)；弃：0b9c6dc（组件缺席）、a94df83（fork 平行覆盖）；转复核：92163a9、1781acc、0511afc；验证：typecheck 零错 + desktop 1726/1726 绿 |
+| 2026-12-09 | m4 修复簇收尾 cce3a4d/e118d4f | 落 1 / 弃 1，簇封版 | cce3a4d 嫁接入库 e86ff95（伴生：LoginService.dispose 补齐 75b2036 测试契约；replay/subagent-background 两测试断言适配 fork entryId 不配对设计与 78c02ed 空回复载体语义）；验证：typecheck 三工作区零错 + backend 1274/1274 绿；e118d4f 弃：载体三面缺席。26 条修复簇全部裁决完毕 |
