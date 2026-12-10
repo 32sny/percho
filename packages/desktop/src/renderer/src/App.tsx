@@ -2,7 +2,7 @@ import type { TrustRequest } from "@percho/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getPi } from "./api";
 import { ArtifactsDrawer } from "./components/artifacts/ArtifactsDrawer";
-import { ChannelDialog } from "./components/channels/ChannelDialog";
+import { ChannelPane } from "./components/channels/ChannelPane";
 import { CornerStack } from "./components/chat/CornerStack";
 import { EmptyState } from "./components/chat/EmptyState";
 import { MessageList } from "./components/chat/MessageList";
@@ -31,6 +31,8 @@ import {
 	invalidateChannelSubscriptionQueries,
 	syncActiveSession,
 } from "./stores/channel-subscriptions";
+import { useChannelViewStore } from "./stores/channel-view";
+import { useProjectsStore } from "./stores/projects";
 import { restoreSessionWorkspace } from "./stores/session-workspace-restore";
 import { useSessionsStore } from "./stores/sessions";
 import { useHasParentRelation } from "./stores/subagent-return";
@@ -67,6 +69,20 @@ export default function App() {
 		return !entry || (entry.messages.length === 0 && !entry.streaming);
 	});
 	const [trustRequests, setTrustRequests] = useState<TrustRequest[]>([]);
+
+	// 频道视图（侧栏分组 + 主区域切换）：只在激活时轮询，回到聊天即停
+	const channelView = useChannelViewStore((s) => s.view);
+	const refreshChannels = useChannelViewStore((s) => s.refresh);
+	const syncChannelProject = useChannelViewStore((s) => s.syncProject);
+	const selectedCwd = useProjectsStore((s) => s.selectedCwd);
+	useEffect(() => {
+		syncChannelProject(selectedCwd);
+	}, [selectedCwd, syncChannelProject]);
+	useEffect(() => {
+		if (channelView !== "channels") return;
+		const timer = setInterval(() => void refreshChannels(), 2000);
+		return () => clearInterval(timer);
+	}, [channelView, refreshChannels]);
 
 	// 事件桥：conflator 装配 + 事件/权限/信任订阅（回调稳定引用，桥只订阅一次不重挂）
 	const pushTrustRequest = useCallback((req: TrustRequest) => {
@@ -157,7 +173,7 @@ export default function App() {
 						    输入框高度变化不压缩它的居中参考系；收起态是纯覆盖层，不占宽、不挤压聊天布局（设置里默认关） */}
 						<SessionRail />
 						{/* 右侧 DiffSidebar 是独立浮层，不参与中间聊天列宽度与布局动画。 */}
-						<main className="relative min-h-0 flex-1">
+						<main className={channelView === "channels" ? "hidden" : "relative min-h-0 flex-1"}>
 							{showEmpty ? <EmptyState /> : <MessageList />}
 							{/* Todo 槽位宿主：display:contents 不产生盒子（插件/默认 Todo 的原绝对定位不受影响），
 							    只给 CornerStack 一个可 observe 的挂载点（它去测量渲染根的实际底边） */}
@@ -174,7 +190,9 @@ export default function App() {
 							<RegionHost region={UI_REGIONS.CornerBottomLeft} />
 							<RegionHost region={UI_REGIONS.CornerBottomRight} />
 						</main>
-						<DockSlot sessionId={activeSessionId} hideComposer={showEmpty} />
+						{/* 频道主区域：聊天 DOM 用 hidden 保留（不卸载，滚动位置与草稿不丢），本区叠加其上 */}
+						{channelView === "channels" && <ChannelPane />}
+						<DockSlot sessionId={activeSessionId} hideComposer={showEmpty || channelView === "channels"} />
 					</div>
 					<DiffSidebar />
 					<GitLens />
@@ -184,7 +202,6 @@ export default function App() {
 			{/* 悬浮贡献层：内容列之后、设置弹窗之前（z-20 < z-40，插件层永在弹窗之下） */}
 			<RegionHost region={UI_REGIONS.AppOverlay} />
 			<SettingsDialog />
-			<ChannelDialog />
 			<TrustDialog requests={trustRequests} onRespond={respondTrust} />
 			<Toaster />
 		</div>

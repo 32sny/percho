@@ -6,6 +6,7 @@ import { useEdgeFade } from "../../lib/use-edge-fade";
 import { useProjectsStore } from "../../stores/projects";
 import { useSessionsStore } from "../../stores/sessions";
 import { useUiPreferencesStore } from "../../stores/ui-preferences";
+import { ChannelSection } from "./ChannelSection";
 import { ProjectSection } from "./ProjectSection";
 import { SessionHoverProvider } from "./SessionHoverProvider";
 import { SidebarFooter } from "./SidebarFooter";
@@ -129,6 +130,7 @@ export function Sidebar() {
 							);
 						}}
 					/>
+					<ChannelSection />
 					{empty && (
 						<p className="px-1.5 py-6 text-center text-ui-12 text-ink-faint">
 							{search ? t("sidebar.searchEmpty") : t("sidebar.noSessions")}

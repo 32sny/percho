@@ -10,13 +10,13 @@ import { ChannelIcon, GearIcon } from "../icons";
 export function SidebarFooter() {
 	const t = useT();
 	const setSettingsOpen = useSettingsStore((s) => s.setOpen);
-	const setChannelsOpen = useChannelViewStore((s) => s.setOpen);
+	const setChannelsView = useChannelViewStore((s) => s.setView);
 	return (
 		<div className="flex shrink-0 flex-col gap-px p-2">
 			<button
 				type="button"
 				className="flex h-8 w-full items-center gap-[9px] rounded-[7px] px-2 text-ui-135 text-ink-dim transition-colors hover:bg-hover hover:text-ink"
-				onClick={() => setChannelsOpen(true)}
+				onClick={() => setChannelsView("channels")}
 			>
 				<ChannelIcon size={14} />
 				<span>{t("channels.title")}</span>
