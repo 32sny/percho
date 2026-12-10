@@ -330,6 +330,8 @@ export const useTranscriptStore = create<TranscriptStore>((set) => ({
 						// 控制快照不属于消息流回放：保留现状，由 load 链随后显式替换（旧 runtime 由它清掉）
 						control: current?.control ?? null,
 						controlRuntimeId: current?.controlRuntimeId,
+						// 暂停态同理：不属于消息流，保留现状；重连后由 load 链拉一次真值
+						compactionPause: current?.compactionPause ?? null,
 						pendingPermissions: current?.pendingPermissions ?? [],
 						pendingDialogs: current?.pendingDialogs ?? [],
 						extensionPrefillSource: current?.extensionPrefillSource,

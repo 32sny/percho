@@ -3,7 +3,7 @@ import type { ComposerDocument } from "../composer-document";
 import type { UiError } from "../errors";
 import type { ControlSnapshot } from "../message-control";
 import type { ModelGenerationStats } from "../model-generation";
-import type { HistoryImageRef, ImageInput } from "../session";
+import type { CompactionPause, HistoryImageRef, ImageInput } from "../session";
 import type { SkillInvocationDisplay } from "../skill-invocation";
 import type { SubagentRunStatus, SubagentRunSummary } from "../subagent";
 import type { TodoItem } from "../todo";
@@ -210,6 +210,9 @@ export interface SessionTranscriptState {
 	/** 消息控制快照投影（message_control_update 事件驱动；load 时 getMessageControl 显式替换）。
 	 *  与 phase/agentActive 是两条独立来源：UI 忙碌判定取保守并集，谁都不覆盖谁（见 Composer busy 归并）。 */
 	control: ControlSnapshot | null;
+	/** 压缩暂停态（SDK `compaction_pause` 事件驱动，null = 未暂停）。暂停时仅后续人工新消息可解锁，
+	 *  排队消息仍保留——具体拦截规则由发送域判定，这里只做状态投影。 */
+	compactionPause: CompactionPause | null;
 	/** 已采纳的控制 runtimeId：钉住后旧 runtime 的迟到事件一律拒收（同 id 会话重开防串实例） */
 	controlRuntimeId?: string;
 	/** 最近一次 agent run 的固化结束时刻（agent_end willRetry=false / agent_settled 盖戳，agent_start 清）；
@@ -230,5 +233,6 @@ export function emptyTranscript(): SessionTranscriptState {
 		pendingLlmError: null,
 		retrying: null,
 		control: null,
+		compactionPause: null,
 	};
 }

@@ -1904,6 +1904,45 @@ describe("REDUCED_EVENT_TYPES 与 reducer 分支对齐（单一事实源）", ()
 	});
 });
 
+describe("压缩暂停投影（compaction_pause）", () => {
+	const pauseEvent = (pause: unknown) =>
+		({ type: "compaction_pause", pause }) as unknown as SessionEvent;
+
+	beforeEach(() => {
+		useTranscriptStore.setState({ bySession: {} });
+	});
+
+	it("compaction_pause 写入暂停态，null 事件清除", () => {
+		useTranscriptStore.getState().applyEvent(
+			"s1",
+			pauseEvent({
+				reason: "failed",
+				errorMessage: "network down",
+				tokens: 19_000,
+				contextWindow: 20_000,
+				thresholdTokens: 16_000,
+			}),
+		);
+		const pause = useTranscriptStore.getState().bySession.s1?.compactionPause;
+		expect(pause?.reason).toBe("failed");
+		expect(pause?.errorMessage).toBe("network down");
+		expect(pause?.thresholdTokens).toBe(16_000);
+
+		useTranscriptStore.getState().applyEvent("s1", pauseEvent(null));
+		expect(useTranscriptStore.getState().bySession.s1?.compactionPause).toBeNull();
+	});
+
+	it("暂停不产生消息条目（卡片仍由 compaction_start/end 负责）", () => {
+		const before = useTranscriptStore.getState().bySession.s1?.messages.length ?? 0;
+		useTranscriptStore.getState().applyEvent("s1", pauseEvent({ reason: "nothing-to-compact" }));
+		const after = useTranscriptStore.getState().bySession.s1?.messages.length ?? 0;
+		expect(after).toBe(before);
+		expect(useTranscriptStore.getState().bySession.s1?.compactionPause?.reason).toBe(
+			"nothing-to-compact",
+		);
+	});
+});
+
 describe("message control 投影（message_control_update / controlMessageId）", () => {
 	const snapshot = (over: Record<string, unknown> = {}) => ({
 		runtimeId: "rt1",

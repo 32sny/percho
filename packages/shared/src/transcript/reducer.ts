@@ -357,6 +357,7 @@ export const REDUCED_EVENT_TYPES = [
 	"queue_update",
 	"compaction_start",
 	"compaction_end",
+	"compaction_pause",
 	"subagent_mutex",
 	"auto_retry_start",
 	"auto_retry_end",
@@ -768,6 +769,9 @@ export function reduceEvent(state: SessionTranscriptState, event: SessionEvent):
 		case "queue_update":
 			// SDK 整组下发（steering 桌面端不用）；投递/清空都由 SDK 侧触发后推新数组
 			return { ...state, followUpQueue: [...event.followUp] };
+		case "compaction_pause":
+			// 暂停态只影响发送解锁条件，不动消息列表（compaction_start/end 负责卡片）
+			return { ...state, compactionPause: event.pause };
 		case "compaction_start": {
 			const pending: UIMessage = {
 				kind: "system",

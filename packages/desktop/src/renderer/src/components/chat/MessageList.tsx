@@ -42,6 +42,7 @@ import { MessageRail } from "./MessageRail";
 import { MetaGroup } from "./MetaGroup";
 import { type RailNode, railNodes, turnsInView } from "./message-rail";
 import { RetryNote } from "./RetryNote";
+import { CompactionPauseNote } from "./CompactionPauseNote";
 import { type RowKind, RowPositions } from "./row-positions";
 import { SelectionToolbar } from "./SelectionToolbar";
 import { SessionModelDiagnostic } from "./SessionModelDiagnostic";
@@ -751,6 +752,7 @@ export function MessageList() {
 							/>
 						)}
 						{transcript.retrying && <RetryNote info={transcript.retrying} />}
+						{transcript.compactionPause && <CompactionPauseNote pause={transcript.compactionPause} />}
 					</HistoryImageRootProvider>
 				</div>
 			</div>
