@@ -46,7 +46,7 @@
 | 工具权限、项目边界、信任 | backend `permissions/`、`project/trust*.ts`、`project/workspace-store.ts` |
 | provider、登录、模型可见性、子代理偏好 | backend `settings/`；shared `model-visibility.ts`；renderer `stores/settings.ts`、`components/settings/providers/` |
 | MCP 配置、状态与重连 | backend `mcp/config-store.ts`、`mcp/runtime-store.ts`、`mcp/config-validation.ts`；renderer `stores/mcp.ts`、`components/settings/mcp/` |
-| 内置工具、子代理、todo、频道协作 | backend `tools/`；子代理只读检视与返回关系在 renderer `stores/subagent-return.ts` |
+| 内置工具、子代理、todo、频道协作 | backend `tools/`；子代理只读检视与返回关系在 renderer `stores/subagent-return.ts`；频道视图（侧栏入口 + 主区域留言）见 [协作频道视图方案](PLAN-channels-view.md) |
 | 上下文蒸发、压缩护栏 | backend `tools/context-evaporation/`、`tools/compaction-guard/`；m7 压缩 host 策略簇嫁接方案 `docs/PLAN-m7-compaction-host-policy.md`（待实施） |
 | 扩展选择题、输入、确认、通知 | backend `session/ui-context.ts`、`extension-dialog-host.ts`；renderer `components/session/InteractionDock.tsx` |
 | 设置页及按域加载 | renderer `components/settings/`、`stores/settings.ts`；新增分类入口 `SettingsDialog.tsx` |

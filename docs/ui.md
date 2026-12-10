@@ -93,6 +93,19 @@
 - markstream/Monaco/Mermaid 的接入限制先查 `Markdown.tsx`、`MermaidBlock.tsx` 与现有测试；不要复制库内部实现。
 - Monaco 只读代码块仍可能启动语言服务。`monaco-contribs.ts` 必须为 JSON、CSS/SCSS/LESS、HTML/Handlebars/Razor 与 JS/TS 分配对应语言 Worker，不能用 editor Worker 代替已注册的语言服务；Worker 使用 Vite `?worker` 导入。
 
+## 协作频道视图
+
+- **两栏结构**：三档过滤（`频道`/`已归档`/`全部`）与频道列表都在**侧栏内**（点「协作频道」展开），主区域只放选中频道的留言与输入框。不做「侧栏 | 目录 | 留言」三栏。
+- **入口常驻**：频道为空也保留「协作频道」行——入口若依赖数据，会与「进入视图才拉数据」形成死锁。
+- **空态与占位不省略**：未选频道时主区域显示「从左侧选择一个频道查看留言」，不用空白代替。
+- **图标与头像取上游原版**：铃铛 `ChannelBell`、头像 `ChannelAvatar` + `channel-avatars`，不自行画一套。
+- **列表项**：`铃铛 + 话题 + 右侧活动时间`，副标题 `项目 · <项目> · N 条` 用 `pl-6` 对齐话题；超过 6 条走与项目分组**同一套** `visibleSessions` / `hasMoreSessions` 分页（6 + 16 × 点击次数）。
+- **消息**：会话发言带头像靠左；人类发言右对齐气泡（`bg-user-bubble` + `rounded-br-md`），上方右对齐「我 + 时间」。间距 `mb-6`。
+- **输入框复用 Composer 配方**：`rounded-[20px] border-[0.5px] border-border bg-surface shadow-soft` + `h-8 w-8 rounded-full bg-ink` 发送钮，不另造普通 textarea + 彩色按钮。
+- **回到底部**：复用 `MessageList` 的浮层与阈值（离底 > 可视高度 1/3 才出现）；新留言仅在原本贴底时自动跟随。
+
+完整决策、复用清单与踩坑记录见 [协作频道视图方案](PLAN-channels-view.md)。
+
 ## MCP 与 Code Mode
 
 - MCP 设置按运行实例展示连接状态与工具库存；状态用轻量 glyph，不以工具数量反推连接是否成功。实例选择器在存在多个会话时显式显示，重连/登录作用于选中实例。
