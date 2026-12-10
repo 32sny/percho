@@ -133,7 +133,22 @@ CDP 驱动真实 Electron。**11/11 通过**：
 `packages/backend/test/channel-watch-extension.test.ts:263` 覆盖，本次未在真机重造 mock 工具调用链路。
 因此真机验证的是「界面 → IPC → 磁盘」，唤醒由单测保证。
 
-## 七、未做 / 边界
+## 七、回归保护
+
+侧栏频道的**纯逻辑**抽到 `components/sidebar/channel-menu.tsx`，由 `channel-menu.test.tsx`（11 例）覆盖：
+
+| 覆盖点 | 为什么值得锁 |
+|---|---|
+| `flattenChannels` 三档过滤、跨项目顺序、空分组不产条目 | 分页按整条序列计算，过滤错会让「显示更多」数目不对 |
+| `projectNameOf` 兼容正反斜杠 | Windows 路径曾在这里踩过 |
+| **菜单项每一项都带图标** | `ContextMenu` 的 `icon` 是可选属性，漏传能编译、能渲染，只是变成裸文字；`docs/ui.md` 明确禁止。这条正是被用户当场发现的问题 |
+| 删除项 `danger` + `separatorBefore` | 危险操作必须视觉区隔 |
+| 三个回调互不串线 | 防止以后调换顺序时接错动作 |
+
+**未覆盖**：JSX 接线（如 `onContextMenu` 是否挂上）由端到端实测兜底——项目没有 DOM 测试运行器，
+`@vitest-environment happy-dom` 虽已装但全仓无人使用，不宜为此单开一套环境。
+
+## 八、未做 / 边界
 
 - **远程环境（本机/SSH）**：上游目录栏有「本机」选择器，fork 无远程架构，不做。
 - **归档后只读**：`closed` 目前只是标记与分组依据，不阻止继续发帖；上游语义未对齐，未实现。

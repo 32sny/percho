@@ -1,18 +1,18 @@
-import type { ChannelProjectGroup, ChannelSummary } from "@percho/shared";
+import type { ChannelProjectGroup } from "@percho/shared";
 import { useState } from "react";
 import { getPi } from "../../api";
-import { type Translate, useT } from "../../i18n";
+import { useT } from "../../i18n";
 import { hasMoreSessions, visibleSessions } from "../../lib/sidebar-visible-count";
 import { type ChannelFilter, useChannelViewStore } from "../../stores/channel-view";
 import { useProjectsStore } from "../../stores/projects";
 import { pushToast } from "../../stores/toasts";
 import { ChannelBell } from "../channels/ChannelBell";
-import { ChevronDownIcon, CopyIcon, PencilIcon, TrashIcon } from "../icons";
+import { ChevronDownIcon } from "../icons";
 import { RenamePopover } from "../session/RenamePopover";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
-import type { ContextMenuItem } from "../ui/ContextMenu";
 import { ContextMenu } from "../ui/ContextMenu";
 import type { MenuAnchor } from "../ui/place-menu";
+import { type ChannelEntry, channelMenuItems, flattenChannels, projectNameOf } from "./channel-menu";
 
 /**
  * 左栏「协作频道」：导航行 + 展开后的「三档过滤 + 频道列表」。
@@ -300,38 +300,6 @@ export function ChannelSection() {
 	);
 }
 
-/**
- * 频道右键菜单项：与 `projectMenuItems` / 会话菜单同一套规格
- * （`ContextMenu` 内置 `h-[30px] gap-[10px] px-2 text-ui-13` + 左侧 13px 单色图标，见 docs/ui.md）。
- */
-function channelMenuItems(
-	t: Translate,
-	ops: { onRename: () => void; onCopyPath: () => void; onDelete: () => void },
-): ContextMenuItem[] {
-	return [
-		{
-			key: "rename",
-			label: t("channels.rename"),
-			icon: <PencilIcon size={13} />,
-			onSelect: ops.onRename,
-		},
-		{
-			key: "copy-path",
-			label: t("channels.copyChannelPath"),
-			icon: <CopyIcon size={13} />,
-			onSelect: ops.onCopyPath,
-		},
-		{
-			key: "delete",
-			label: t("channels.deleteChannel"),
-			icon: <TrashIcon size={13} />,
-			separatorBefore: true,
-			danger: true,
-			onSelect: ops.onDelete,
-		},
-	];
-}
-
 /** 已知项目：会话目录里的 cwd ∪ 手动添加的项目（与频道列表同一来源） */
 function knownProjectCwds(): string[] {
 	const { allSessions, addedProjects } = useProjectsStore.getState();
@@ -402,11 +370,6 @@ function ProjectPicker({
 	);
 }
 
-/** 项目名（cwd 最后一段），用于「建到：X」提示 */
-function projectNameOf(cwd: string): string {
-	return cwd.split(/[\\/]/).filter(Boolean).at(-1) ?? cwd;
-}
-
 /** 新频道建在哪个项目下：沿用当前所选项目；没有项目时退回第一个有频道的项目 */
 function groupCwd(groups: ChannelProjectGroup[]): string {
 	return useProjectsStore.getState().selectedCwd ?? groups[0]?.cwd ?? "";
@@ -437,20 +400,6 @@ function ChannelFilterTabs({ onChange }: { onChange: () => void }) {
 				</button>
 			))}
 		</div>
-	);
-}
-
-/** 按三档过滤，跨项目扁平化（分页作用在整个频道序列上，而不是每个项目各 6 条） */
-/** 扁平化的频道条目（跨项目连续排列，供分页与右键菜单使用） */
-type ChannelEntry = { cwd: string; projectName: string; channel: ChannelSummary };
-
-function flattenChannels(groups: ChannelProjectGroup[], filter: ChannelFilter): ChannelEntry[] {
-	return groups.flatMap((group) =>
-		group.channels
-			.filter((channel) =>
-				filter === "all" ? true : filter === "archived" ? channel.closed : !channel.closed,
-			)
-			.map((channel) => ({ cwd: group.cwd, projectName: group.projectName, channel })),
 	);
 }
 
