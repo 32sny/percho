@@ -37,8 +37,9 @@
 
 - SDK 流式事件可能夹带累积全量快照。backend `session/event-slim.ts` 在单点瘦身，`stream-guard.ts` 负责异常流熔断，trace 自身也有体积边界；不要把巨量快照逐事件复制到 IPC/日志。
 - 带图发送时 SDK 可能在构造 user message 前先缩放图片，导致 UI 等待。发送侧用 shared `transcript/pending-user.ts` 乐观回显，并由权威事件认领；附件在 renderer `lib/image-attachment.ts` 预处理，不伪造 SDK 用户消息。
-- 压缩摘要也是模型请求，**其输入本身必须有界**，不能只依赖原会话的自动触发阈值。复用 `tools/compaction-guard/` 的百分比触发、输入上限和退避，不另造只看绝对余量的触发器。
-- 压缩来源标记覆盖配对的开始/结束事件，不在更早的中间事件清理，否则结束文案会把自动覆盖成手动。
+- 压缩摘要也是模型请求，**其输入本身必须有界**，不能只依赖原会话的自动触发阈值。请求前触发由 `tools/compaction-guard/request-policy.ts` 提供（百分比线与原生严格余量取更早者），输入上限与摘要输入降级在同目录 `bound.ts`，不另造只看绝对余量的触发器。
+- 压缩原因由 SDK 原生 `compaction_start.reason` 直传，不做改写（旧的一次性标记层已随 m7 移除）；百分比触发与原生阈值触发在 UI 上都显示为「自动（上下文阈值）」，真实 `/compact` 为「手动」。
+- 普通请求与自动摘要均默认最多额外重试 5 次，按 2/4/8/16/32 秒指数退避；显式 SDK retry 配置优先，不外套整次压缩重试。
 - 蒸发与压缩护栏各自拥有配置与纯函数核心；调参使用 `scripts/replay-evaporation.mts` / `replay-compaction-bound.mts`，不要复制一份近似线上算法来证明线上正确。
 
 ## MCP 运行态与 Code Mode（1.5.1 本地适配）
