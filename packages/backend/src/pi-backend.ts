@@ -192,6 +192,7 @@ import {
 	makeChannelWatchExtension,
 	readChannelMessages,
 	readChannelWatchEnabled,
+	renameChannel,
 	writeChannelWatchEnabled,
 } from "./tools/channel-watch";
 import { makeCompactionGuardExtension } from "./tools/compaction-guard";
@@ -2714,6 +2715,11 @@ export class PiBackend {
 			}
 		}
 		return counts;
+	}
+
+	/** 重命名频道（改目录名，留言保留）；已订阅旧名的会话需重新订阅，UI 必须告知 */
+	renameChannel(cwd: string, from: string, to: string): Promise<{ ok: boolean; error?: string }> {
+		return renameChannel(cwd, from, to);
 	}
 
 	/** 删除频道（删整个目录，含 MESSAGES.md 与可能存在的 spec/plan）；topic 名不合法直接拒绝 */

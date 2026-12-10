@@ -267,6 +267,10 @@ export const en: Messages = {
 		copied: "Copied",
 		noSubscribers:
 			"No session has subscribed to this channel yet, so messages here will not trigger any reply. Ask the AI in a chat to subscribe.",
+		rename: "Rename",
+		renameFailed: "Rename failed",
+		renameSubscribersNotice:
+			"Renamed. Sessions subscribed to the old name will not follow automatically and need to subscribe again.",
 		deleteChannel: "Delete channel",
 		deleteChannelConfirm: "Delete channel #{topic}? The folder and all messages will be removed permanently.",
 		copyChannelPath: "Copy path",

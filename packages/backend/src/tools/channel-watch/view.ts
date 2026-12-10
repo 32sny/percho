@@ -6,7 +6,7 @@
  *
  * 纯 fs + 纯函数，无 SDK 依赖，可单测。
  */
-import { access, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { access, mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { ChannelMessage, ChannelSummary } from "@percho/shared";
 import { channelRoot, topicDir, validateTopic } from "./init";
@@ -172,6 +172,40 @@ export async function deleteChannel(cwd: string, topic: string): Promise<{ ok: b
 	if (invalid) return { ok: false, error: invalid };
 	try {
 		await rm(topicDir(cwd, topic.trim()), { recursive: true, force: true });
+		return { ok: true };
+	} catch (error) {
+		return { ok: false, error: error instanceof Error ? error.message : String(error) };
+	}
+}
+
+/**
+ * 重命名频道：改目录名，`MESSAGES.md` 与全部留言原地保留。
+ *
+ * 已知副作用（调用方必须在 UI 上告知）：订阅按 topic 名登记，**已订阅旧名的会话不会自动跟随**，
+ * 需要它们重新订阅。订阅是各会话扩展闭包里的状态，宿主无法代改。
+ */
+export async function renameChannel(
+	cwd: string,
+	from: string,
+	to: string,
+): Promise<{ ok: boolean; error?: string }> {
+	const invalidFrom = validateTopic(from.trim());
+	if (invalidFrom) return { ok: false, error: invalidFrom };
+	const invalidTo = validateTopic(to.trim());
+	if (invalidTo) return { ok: false, error: invalidTo };
+	const fromName = from.trim();
+	const toName = to.trim();
+	if (fromName === toName) return { ok: true };
+	const toDir = topicDir(cwd, toName);
+	try {
+		await access(toDir);
+		// 目标已存在：拒绝，绝不覆盖另一个频道
+		return { ok: false, error: "target exists" };
+	} catch {
+		// 不存在才是正常路径
+	}
+	try {
+		await rename(topicDir(cwd, fromName), toDir);
 		return { ok: true };
 	} catch (error) {
 		return { ok: false, error: error instanceof Error ? error.message : String(error) };

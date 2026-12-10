@@ -42,5 +42,6 @@ export {
 	listChannels,
 	parseMessages,
 	readChannelMessages,
+	renameChannel,
 } from "./view";
 export { ChannelWatcher, parseWatchFilename } from "./watcher";

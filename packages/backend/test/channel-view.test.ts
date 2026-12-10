@@ -9,6 +9,7 @@ import {
 	listChannels,
 	parseMessages,
 	readChannelMessages,
+	renameChannel,
 } from "../src/tools/channel-watch/view";
 
 const roots: string[] = [];
@@ -192,5 +193,35 @@ describe("deleteChannel", () => {
 	it("删不存在的频道不报错（幂等）", async () => {
 		const cwd = makeCwd();
 		expect((await deleteChannel(cwd, "missing")).ok).toBe(true);
+	});
+});
+
+describe("renameChannel", () => {
+	it("改目录名但保留全部留言，列表里只出现新名字", async () => {
+		const cwd = makeCwd();
+		writeMessages(cwd, "old-name", ENTRY("2026-12-17 10:00", "aaaa1111", "历史内容"));
+
+		expect((await renameChannel(cwd, "old-name", "new-name")).ok).toBe(true);
+		const list = await listChannels(cwd, new Map());
+		expect(list.map((c) => c.topic)).toEqual(["new-name"]);
+		expect((await readChannelMessages(cwd, "new-name")).map((m) => m.body)).toEqual(["历史内容"]);
+	});
+
+	it("目标已存在时拒绝，不覆盖另一个频道", async () => {
+		const cwd = makeCwd();
+		writeMessages(cwd, "a", ENTRY("2026-12-17 10:00", "aaaa1111", "A"));
+		writeMessages(cwd, "b", ENTRY("2026-12-17 10:00", "aaaa1111", "B"));
+
+		expect((await renameChannel(cwd, "a", "b")).ok).toBe(false);
+		expect((await readChannelMessages(cwd, "b")).map((m) => m.body)).toEqual(["B"]);
+	});
+
+	it("非法名字被拒；同名视为成功且不动内容", async () => {
+		const cwd = makeCwd();
+		writeMessages(cwd, "keep", ENTRY("2026-12-17 10:00", "aaaa1111", "保留"));
+
+		expect((await renameChannel(cwd, "keep", "a/b")).ok).toBe(false);
+		expect((await renameChannel(cwd, "keep", "keep")).ok).toBe(true);
+		expect((await readChannelMessages(cwd, "keep")).map((m) => m.body)).toEqual(["保留"]);
 	});
 });

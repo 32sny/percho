@@ -383,6 +383,11 @@ export const SETTINGS_CHANNELS = {
 	listAllChannels: ch("channel:listAll")<{ cwds: string[] }, ChannelProjectGroup[]>(),
 	/** 新建频道：校验名字后建目录与空 MESSAGES.md（幂等） */
 	createChannel: ch("channel:create")<{ cwd: string; topic: string }, { ok: boolean; error?: string }>(),
+	/** 重命名频道（改目录名，留言保留；已订阅旧名的会话需重新订阅） */
+	renameChannel: ch("channel:rename")<
+		{ cwd: string; from: string; to: string },
+		{ ok: boolean; error?: string }
+	>(),
 	/** 删除频道（删整个目录，不可恢复；renderer 必须先确认） */
 	deleteChannel: ch("channel:delete")<{ cwd: string; topic: string }, { ok: boolean; error?: string }>(),
 	/** 人类发帖：写入 MESSAGES.md（作者标 human），订阅方由 watcher 自然唤醒 */

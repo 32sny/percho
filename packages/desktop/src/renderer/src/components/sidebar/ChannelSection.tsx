@@ -7,10 +7,12 @@ import { type ChannelFilter, useChannelViewStore } from "../../stores/channel-vi
 import { useProjectsStore } from "../../stores/projects";
 import { pushToast } from "../../stores/toasts";
 import { ChannelBell } from "../channels/ChannelBell";
-import { CopyIcon, TrashIcon } from "../icons";
+import { CopyIcon, PencilIcon, TrashIcon } from "../icons";
+import { RenamePopover } from "../session/RenamePopover";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import type { ContextMenuItem } from "../ui/ContextMenu";
 import { ContextMenu } from "../ui/ContextMenu";
+import { Dropdown } from "../ui/Dropdown";
 import type { MenuAnchor } from "../ui/place-menu";
 
 /**
@@ -38,9 +40,13 @@ export function ChannelSection() {
 	const [creating, setCreating] = useState(false);
 	const [draft, setDraft] = useState("");
 	const [error, setError] = useState<string | null>(null);
+	// 新建落点：默认跟随侧栏选中项目，可在创建行里改（否则「写个名字就跑到别的项目」很困惑）
+	const [targetCwd, setTargetCwd] = useState("");
 	// 频道右键菜单：只做删除与复制路径（重命名涉及改目录名与订阅名对齐，暂不做）
 	const [menu, setMenu] = useState<{ entry: ChannelEntry; anchor: MenuAnchor } | null>(null);
 	const [deleting, setDeleting] = useState<ChannelEntry | null>(null);
+	// 重命名：锚在行上展开输入浮层（复用会话的 RenamePopover）
+	const [renaming, setRenaming] = useState<{ entry: ChannelEntry; anchor: MenuAnchor } | null>(null);
 	const total = groups.reduce((sum, group) => sum + group.channels.length, 0);
 	const inChannels = view === "channels";
 	// 扁平化（跨项目连续排列）后再分页：与项目分组同一套 6 + 16 × n 规则
@@ -77,6 +83,7 @@ export function ChannelSection() {
 						setCreating(true);
 						setDraft("");
 						setError(null);
+						setTargetCwd(groupCwd(groups));
 					}}
 					aria-label={t("channels.create")}
 					title={t("channels.create")}
@@ -106,7 +113,8 @@ export function ChannelSection() {
 								const topic = draft.trim();
 								if (!topic) return;
 								void (async () => {
-									const result = await getPi().createChannel({ cwd: groupCwd(groups), topic });
+									const cwd = targetCwd || groupCwd(groups);
+									const result = await getPi().createChannel({ cwd, topic });
 									if (!result.ok) {
 										setError(result.error ?? t("channels.createFailed"));
 										return;
@@ -115,7 +123,7 @@ export function ChannelSection() {
 									setDraft("");
 									setError(null);
 									await refresh();
-									await openTopic(groupCwd(groups), topic);
+									await openTopic(cwd, topic);
 								})();
 							}}
 						>
@@ -135,14 +143,11 @@ export function ChannelSection() {
 									}
 								}}
 							/>
-							{(() => {
-								const target = groupCwd(groups);
-								return target ? (
-									<span className="px-1 text-ui-11 text-ink-faint">
-										{t("channels.createTarget", { project: projectNameOf(target) })}
-									</span>
-								) : null;
-							})()}
+							<ProjectPicker
+								value={targetCwd || groupCwd(groups)}
+								options={knownProjectCwds()}
+								onPick={(cwd) => setTargetCwd(cwd)}
+							/>
 							{error && <span className="px-1 text-ui-11 text-err">{error}</span>}
 						</form>
 					)}
@@ -209,6 +214,10 @@ export function ChannelSection() {
 					anchor={menu.anchor}
 					onClose={() => setMenu(null)}
 					items={channelMenuItems(t, {
+						onRename: () => {
+							setRenaming({ entry: menu.entry, anchor: menu.anchor });
+							setMenu(null);
+						},
 						onCopyPath: () => {
 							void navigator.clipboard.writeText(
 								`${menu.entry.cwd}/.local/agent-work/channel/${menu.entry.channel.topic}`,
@@ -220,6 +229,37 @@ export function ChannelSection() {
 							setMenu(null);
 						},
 					})}
+				/>
+			)}
+			{renaming && (
+				<RenamePopover
+					anchor={renaming.anchor}
+					value={renaming.entry.channel.topic}
+					onCancel={() => setRenaming(null)}
+					onCommit={(name) => {
+						const target = renaming.entry;
+						const next = name.trim();
+						setRenaming(null);
+						if (!next || next === target.channel.topic) return;
+						void (async () => {
+							const result = await getPi().renameChannel({
+								cwd: target.cwd,
+								from: target.channel.topic,
+								to: next,
+							});
+							if (!result.ok) {
+								pushToast("error", "channels.renameFailed");
+								return;
+							}
+							await refresh();
+							// 改的正是当前打开的频道：跟到新名字，否则静默退回列表
+							if (active?.cwd === target.cwd && active?.topic === target.channel.topic) {
+								await openTopic(target.cwd, next);
+							}
+							// 订阅按旧名登记，宿主演不了：必须明确告知要重新订阅
+							pushToast("warning", "channels.renameSubscribersNotice");
+						})();
+					}}
 				/>
 			)}
 			{deleting && (
@@ -258,9 +298,15 @@ export function ChannelSection() {
  */
 function channelMenuItems(
 	t: Translate,
-	ops: { onCopyPath: () => void; onDelete: () => void },
+	ops: { onRename: () => void; onCopyPath: () => void; onDelete: () => void },
 ): ContextMenuItem[] {
 	return [
+		{
+			key: "rename",
+			label: t("channels.rename"),
+			icon: <PencilIcon size={13} />,
+			onSelect: ops.onRename,
+		},
 		{
 			key: "copy-path",
 			label: t("channels.copyChannelPath"),
@@ -278,9 +324,69 @@ function channelMenuItems(
 	];
 }
 
+/** 已知项目：会话目录里的 cwd ∪ 手动添加的项目（与频道列表同一来源） */
+function knownProjectCwds(): string[] {
+	const { allSessions, addedProjects } = useProjectsStore.getState();
+	const set = new Set<string>(addedProjects);
+	for (const session of allSessions) {
+		if (session.cwd) set.add(session.cwd);
+	}
+	return [...set];
+}
+
+/** 「建到：<项目>」下拉：新建频道时选落点，避免全局只能落在当前选中项目 */
+function ProjectPicker({
+	value,
+	options,
+	onPick,
+}: {
+	value: string;
+	options: string[];
+	onPick: (cwd: string) => void;
+}) {
+	const t = useT();
+	if (options.length <= 1) {
+		return (
+			<span className="px-1 text-ui-11 text-ink-faint">
+				{t("channels.createTarget", { project: projectNameOf(value) })}
+			</span>
+		);
+	}
+	return (
+		<div className="px-1">
+			<Dropdown
+				trigger={
+					<span className="text-ui-11 text-ink-faint">
+						{t("channels.createTarget", { project: projectNameOf(value) })}
+					</span>
+				}
+			>
+				{(close) => (
+					<div className="flex flex-col">
+						{options.map((cwd) => (
+							<button
+								key={cwd}
+								type="button"
+								className="truncate rounded-md px-2 py-1.5 text-left text-ui-12 text-ink-2 transition-colors hover:bg-hover hover:text-ink"
+								onClick={() => {
+									onPick(cwd);
+									close();
+								}}
+								title={cwd}
+							>
+								{projectNameOf(cwd)}
+							</button>
+						))}
+					</div>
+				)}
+			</Dropdown>
+		</div>
+	);
+}
+
 /** 项目名（cwd 最后一段），用于「建到：X」提示 */
 function projectNameOf(cwd: string): string {
-	return cwd.split(/[/]/).filter(Boolean).at(-1) ?? cwd;
+	return cwd.split(/[\\/]/).filter(Boolean).at(-1) ?? cwd;
 }
 
 /** 新频道建在哪个项目下：沿用当前所选项目；没有项目时退回第一个有频道的项目 */

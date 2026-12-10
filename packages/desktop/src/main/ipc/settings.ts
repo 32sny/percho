@@ -53,6 +53,7 @@ export function registerSettingsIpc(backend: PiBackend): void {
 		listChannels: ({ cwd }) => backend.listChannels(cwd),
 		listAllChannels: ({ cwds }) => backend.listAllChannels(cwds),
 		createChannel: ({ cwd, topic }) => backend.createChannel(cwd, topic),
+		renameChannel: ({ cwd, from, to }) => backend.renameChannel(cwd, from, to),
 		deleteChannel: ({ cwd, topic }) => backend.deleteChannel(cwd, topic),
 		postChannelMessage: ({ cwd, topic, message }) => backend.postChannelMessage(cwd, topic, message),
 		getChannelMessages: ({ cwd, topic }) => backend.getChannelMessages(cwd, topic),
