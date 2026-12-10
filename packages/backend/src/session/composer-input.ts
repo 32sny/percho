@@ -194,6 +194,20 @@ function textContent(content: unknown): string {
 
 type ContentBlock = { type?: string; text?: string; [key: string]: unknown };
 
+/** 候选检查与正式 message_end 共用；不发事件、不改历史，也不重读资源。 */
+export function normalizeComposerMessage<T>(message: T): T {
+	if (!message || typeof message !== "object") return message;
+	const raw = message as { role?: unknown; content?: unknown };
+	if (raw.role !== "user") return message;
+	const decoded = decodeComposerTransport(textContent(raw.content));
+	if (!decoded) return message;
+	return {
+		...message,
+		content: replaceTextContent(raw.content, decoded.before),
+		perchoInput: decoded.document,
+	};
+}
+
 function replaceTextContent(content: unknown, text: string): string | ContentBlock[] {
 	if (typeof content === "string") return text;
 	if (!Array.isArray(content)) return [{ type: "text", text }];
