@@ -17,9 +17,6 @@ import { useProjectsStore } from "./projects";
  */
 type ChannelView = "chat" | "channels";
 
-/** 频道列表过滤（对齐上游 active / archived / all 三档） */
-export type ChannelFilter = "active" | "archived" | "all";
-
 /** 当前打开的频道：带 cwd，因为频道属于具体项目 */
 export interface ActiveChannel {
 	cwd: string;
@@ -29,7 +26,6 @@ export interface ActiveChannel {
 
 interface ChannelViewState {
 	view: ChannelView;
-	filter: ChannelFilter;
 	groups: ChannelProjectGroup[];
 	messages: ChannelMessage[] | null;
 	active: ActiveChannel | null;
@@ -37,7 +33,6 @@ interface ChannelViewState {
 	error: string | null;
 
 	setView: (view: ChannelView) => void;
-	setFilter: (filter: ChannelFilter) => void;
 	refresh: () => Promise<void>;
 	openTopic: (cwd: string, topic: string) => Promise<void>;
 	backToList: () => void;
@@ -63,15 +58,12 @@ function knownProjectCwds(): string[] {
 
 export const useChannelViewStore = create<ChannelViewState>((set, get) => ({
 	view: "chat",
-	filter: "active",
 	...EMPTY,
 
 	setView: (view) => {
 		set({ view });
 		if (view === "channels") void get().refresh();
 	},
-
-	setFilter: (filter) => set({ filter }),
 
 	refresh: async () => {
 		const { active } = get();

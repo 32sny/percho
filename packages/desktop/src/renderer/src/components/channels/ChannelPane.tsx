@@ -2,11 +2,10 @@ import type { ChannelMessage } from "@percho/shared";
 import { useState } from "react";
 import { getPi } from "../../api";
 import { useT } from "../../i18n";
-import { type ChannelFilter, useChannelViewStore } from "../../stores/channel-view";
+import { useChannelViewStore } from "../../stores/channel-view";
 import { ArrowLeftIcon, ArrowUpIcon } from "../icons";
 import { Tooltip } from "../ui/Tooltip";
 import { ChannelAvatar } from "./ChannelAvatar";
-import { ChannelBell } from "./ChannelBell";
 
 /**
  * 频道主区域（对齐上游 Jaxton07/percho 的 `ChannelView` / `ChannelDirectory` / `ChannelMessageList`）。
@@ -24,8 +23,7 @@ export function ChannelPane() {
 	const messages = useChannelViewStore((s) => s.messages);
 	const active = useChannelViewStore((s) => s.active);
 	const error = useChannelViewStore((s) => s.error);
-	const backToList = useChannelViewStore((s) => s.backToList);
-	const openTopic = useChannelViewStore((s) => s.openTopic);
+	const setView = useChannelViewStore((s) => s.setView);
 
 	const closed = active
 		? (groups.find((group) => group.cwd === active.cwd)?.channels.find((c) => c.topic === active.topic)
@@ -36,123 +34,38 @@ export function ChannelPane() {
 		<div className="relative flex min-h-0 flex-1 flex-col">
 			<header className="shrink-0 px-6 pt-3 pb-1">
 				{active ? (
-					<button
-						type="button"
-						className="flex items-center gap-1.5 rounded-md text-ui-13 text-ink-2 transition-colors hover:text-ink"
-						onClick={backToList}
-					>
-						<ArrowLeftIcon size={14} />
-						<span>{t("channels.back")}</span>
-					</button>
+					<>
+						<button
+							type="button"
+							className="flex items-center gap-1.5 rounded-md text-ui-13 text-ink-2 transition-colors hover:text-ink"
+							onClick={() => setView("chat")}
+						>
+							<ArrowLeftIcon size={14} />
+							<span>{t("channels.backToChat")}</span>
+						</button>
+						<div className="mt-2 flex items-baseline gap-2">
+							<h1 className="min-w-0 truncate text-ui-15 font-semibold text-ink">#{active.topic}</h1>
+							{closed && (
+								<span className="shrink-0 rounded-md bg-hover px-1.5 py-0.5 text-ui-11 text-ink-faint">
+									{t("channels.closed")}
+								</span>
+							)}
+						</div>
+						<p className="mt-0.5 text-ui-11 text-ink-faint">
+							{t("channels.subtitle", { project: active.projectName, count: messages?.length ?? 0 })}
+						</p>
+					</>
 				) : (
-					<div className="flex items-center justify-between gap-3">
-						<h1 className="text-ui-15 font-semibold text-ink">{t("channels.title")}</h1>
-						<ChannelFilterTabs />
-					</div>
-				)}
-				{active && (
-					<div className="mt-2 flex items-baseline gap-2">
-						<h1 className="min-w-0 truncate text-ui-15 font-semibold text-ink">#{active.topic}</h1>
-						{closed && (
-							<span className="shrink-0 rounded-md bg-hover px-1.5 py-0.5 text-ui-11 text-ink-faint">
-								{t("channels.closed")}
-							</span>
-						)}
-					</div>
-				)}
-				{active && (
-					<p className="mt-0.5 text-ui-11 text-ink-faint">
-						{t("channels.subtitle", {
-							project: active.projectName,
-							count: messages?.length ?? 0,
-						})}
-					</p>
+					<h1 className="text-ui-15 font-semibold text-ink">{t("channels.title")}</h1>
 				)}
 			</header>
 
 			<div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6 thin-scrollbar">
 				{error && <p className="py-2 text-ui-12 text-err">{t("channels.loadFailed")}</p>}
-				{!active && <ChannelGroups onOpen={openTopic} />}
+				{!active && <p className="py-6 text-ui-13 text-ink-faint">{t("channels.pickHint")}</p>}
 				{active && <ChannelMessages messages={messages} environment={active.cwd} />}
 			</div>
 			{active && <ChannelComposer cwd={active.cwd} topic={active.topic} />}
-		</div>
-	);
-}
-
-/** 过滤分段：频道（active）/ 已归档（archived）/ 全部（all），对齐上游三档 */
-function ChannelFilterTabs() {
-	const t = useT();
-	const filter = useChannelViewStore((s) => s.filter);
-	const setFilter = useChannelViewStore((s) => s.setFilter);
-	const options: ChannelFilter[] = ["active", "archived", "all"];
-	return (
-		<div className="flex items-center gap-0.5 rounded-lg bg-hover p-0.5">
-			{options.map((value) => (
-				<button
-					key={value}
-					type="button"
-					className={`rounded-md px-2 py-1 text-ui-11 transition-colors ${
-						filter === value ? "bg-surface text-ink shadow-soft" : "text-ink-faint hover:text-ink-2"
-					}`}
-					onClick={() => setFilter(value)}
-					aria-pressed={filter === value}
-				>
-					{t(`channels.${value}`)}
-				</button>
-			))}
-		</div>
-	);
-}
-
-/** 频道列表：铃铛 + 话题 + 活动时间，副标题 `项目 · 项目名 · N 条`（`pl-6` 对齐铃铛后的正文） */
-function ChannelGroups({ onOpen }: { onOpen: (cwd: string, topic: string) => void }) {
-	const t = useT();
-	const groups = useChannelViewStore((s) => s.groups);
-	const filter = useChannelViewStore((s) => s.filter);
-	// 归档折叠在「已归档」档下；「频道」只看未关闭的，「全部」两档合并
-	const visible = groups
-		.map((group) => ({
-			...group,
-			channels: group.channels.filter((channel) =>
-				filter === "all" ? true : filter === "archived" ? channel.closed : !channel.closed,
-			),
-		}))
-		.filter((group) => group.channels.length > 0);
-	if (visible.length === 0) {
-		return <p className="py-6 text-ui-13 text-ink-faint">{t(`channels.empty_${filter}`)}</p>;
-	}
-	return (
-		<div className="flex flex-col gap-4 pt-2">
-			{visible.map((group) => (
-				<section key={group.cwd} className="flex flex-col gap-0.5">
-					<div className="truncate px-2 text-ui-11 text-ink-faint" title={group.cwd}>
-						{group.projectName}
-					</div>
-					{group.channels.map((channel) => (
-						<button
-							key={`${group.cwd}:${channel.topic}`}
-							type="button"
-							className="w-full rounded-lg px-2 py-2 text-left transition-colors hover:bg-hover"
-							onClick={() => void onOpen(group.cwd, channel.topic)}
-						>
-							<div className="flex items-center gap-2 text-ui-13 text-ink-2">
-								<ChannelBell />
-								<span className="min-w-0 flex-1 truncate">{channel.topic}</span>
-								{channel.lastAt && (
-									<span className="shrink-0 text-ui-11 text-ink-faint">{activityTime(channel.lastAt)}</span>
-								)}
-							</div>
-							<div className="truncate pl-6 text-ui-11 text-ink-faint">
-								{t("channels.subtitle", {
-									project: group.projectName,
-									count: channel.messageCount,
-								})}
-							</div>
-						</button>
-					))}
-				</section>
-			))}
 		</div>
 	);
 }
@@ -209,15 +122,6 @@ function ChannelMessages({
 			)}
 		</div>
 	);
-}
-
-/** 活动时间：今天显示时刻，其他显示月/日（与上游 `activityTime` 同规则） */
-function activityTime(at: string): string {
-	const date = new Date(at);
-	if (Number.isNaN(date.getTime())) return at.slice(0, 5);
-	return date.toDateString() === new Date().toDateString()
-		? date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })
-		: date.toLocaleDateString(undefined, { month: "numeric", day: "numeric" });
 }
 
 /**
