@@ -28,7 +28,7 @@ export function ChannelSection() {
 	const archived = splitChannels(groups, true);
 	const liveCount = countOf(live);
 	const archivedCount = countOf(archived);
-	if (liveCount === 0 && archivedCount === 0) return null;
+	// 不隐藏空状态：入口本身要可发现（否则没有任何地方能触发首次加载）
 
 	const inChannels = view === "channels";
 
@@ -53,9 +53,7 @@ export function ChannelSection() {
 				{liveCount > 0 && <span className="shrink-0 text-ui-11 text-ink-faint">{liveCount}</span>}
 			</button>
 
-			{expanded && liveCount > 0 && (
-				<ChannelGroupList groups={live} activeTopic={active?.topic ?? null} onOpen={openTopic} />
-			)}
+			{expanded && <ChannelGroupList groups={live} activeTopic={active?.topic ?? null} onOpen={openTopic} />}
 
 			{archivedCount > 0 && (
 				<>

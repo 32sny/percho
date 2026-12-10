@@ -72,6 +72,11 @@ export default function App() {
 	// 频道视图（侧栏分组 + 主区域切换）：只在激活时轮询，回到聊天即停
 	const channelView = useChannelViewStore((s) => s.view);
 	const refreshChannels = useChannelViewStore((s) => s.refresh);
+	// 挂载先拉一次：侧栏的频道数量与列表依赖它，等「进入频道视图才拉」会互相锁死
+	useEffect(() => {
+		void refreshChannels();
+	}, [refreshChannels]);
+	// 进入频道视图后按 2s 轮询刷新留言
 	useEffect(() => {
 		if (channelView !== "channels") return;
 		const timer = setInterval(() => void refreshChannels(), 2000);
