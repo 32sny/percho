@@ -1932,6 +1932,18 @@ describe("压缩暂停投影（compaction_pause）", () => {
 		expect(useTranscriptStore.getState().bySession.s1?.compactionPause).toBeNull();
 	});
 
+	it("暂停时清掉忙碌与重试投影（否则输入区一直显示运行中）", () => {
+		useTranscriptStore.getState().applyEvent("s1", {
+			type: "agent_start",
+		} as unknown as SessionEvent);
+		useTranscriptStore.getState().applyEvent("s1", pauseEvent({ reason: "failed" }));
+		const entry = useTranscriptStore.getState().bySession.s1;
+		expect(entry?.agentActive).toBe(false);
+		expect(entry?.phase).toBe("idle");
+		expect(entry?.compacting).toBe(false);
+		expect(entry?.retrying).toBeNull();
+	});
+
 	it("暂停不产生消息条目（卡片仍由 compaction_start/end 负责）", () => {
 		const before = useTranscriptStore.getState().bySession.s1?.messages.length ?? 0;
 		useTranscriptStore.getState().applyEvent("s1", pauseEvent({ reason: "nothing-to-compact" }));

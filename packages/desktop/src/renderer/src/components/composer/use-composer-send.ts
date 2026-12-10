@@ -642,8 +642,9 @@ export function useComposerSend(options: UseComposerSendOptions) {
 			return;
 		}
 		// 单条排队上限（legacy 路径的客户端预拦截）：控制路径容量以后端权威错误为准，
-		// 且 steer/interrupt 不受旧 followUp 上限妨碍
-		if (!controlApi() && followUpQueue.length >= 1 && !content.startsWith("/")) {
+		// 且 steer/interrupt 不受旧 followUp 上限妨碍。
+		// `agentActive` 前置：暂停/停止后的人工新消息必须能携带旧队列恢复，不能被旧上限挡住。
+		if (!controlApi() && agentActive && followUpQueue.length >= 1 && !content.startsWith("/")) {
 			showFeedback(t("composer.queueFull"), "warn");
 			return;
 		}

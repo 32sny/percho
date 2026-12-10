@@ -770,8 +770,19 @@ export function reduceEvent(state: SessionTranscriptState, event: SessionEvent):
 			// SDK 整组下发（steering 桌面端不用）；投递/清空都由 SDK 侧触发后推新数组
 			return { ...state, followUpQueue: [...event.followUp] };
 		case "compaction_pause":
-			// 暂停态只影响发送解锁条件，不动消息列表（compaction_start/end 负责卡片）
-			return { ...state, compactionPause: event.pause };
+			// 暂停 = 本轮已停下：除了记录暂停态，还要清掉忙碌与重试投影。
+			// 否则输入区会一直显示「运行中/压缩中」，而暂停恰恰要求用户发新消息才能解锁。
+			// 不动 `control`：它是投递快照的另一条来源，由 message_control_update 自己维护。
+			return event.pause
+				? {
+						...state,
+						compactionPause: event.pause,
+						compacting: false,
+						phase: "idle",
+						agentActive: false,
+						retrying: null,
+					}
+				: { ...state, compactionPause: null };
 		case "compaction_start": {
 			const pending: UIMessage = {
 				kind: "system",
