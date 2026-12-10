@@ -1,6 +1,7 @@
 import { useT } from "../../i18n";
+import { useChannelViewStore } from "../../stores/channel-view";
 import { useSettingsStore } from "../../stores/settings";
-import { GearIcon } from "../icons";
+import { ChannelIcon, GearIcon } from "../icons";
 
 /**
  * 左栏底部：只有「设置」（帮助已去掉）——左栏收起时整栏藏起，所以设置入口就只在侧栏，不另设临时图标。
@@ -9,8 +10,17 @@ import { GearIcon } from "../icons";
 export function SidebarFooter() {
 	const t = useT();
 	const setSettingsOpen = useSettingsStore((s) => s.setOpen);
+	const setChannelsOpen = useChannelViewStore((s) => s.setOpen);
 	return (
 		<div className="flex shrink-0 flex-col gap-px p-2">
+			<button
+				type="button"
+				className="flex h-8 w-full items-center gap-[9px] rounded-[7px] px-2 text-ui-135 text-ink-dim transition-colors hover:bg-hover hover:text-ink"
+				onClick={() => setChannelsOpen(true)}
+			>
+				<ChannelIcon size={14} />
+				<span>{t("channels.title")}</span>
+			</button>
 			<button
 				type="button"
 				className="flex h-8 w-full items-center gap-[9px] rounded-[7px] px-2 text-ui-135 text-ink-dim transition-colors hover:bg-hover hover:text-ink"

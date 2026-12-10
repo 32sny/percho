@@ -216,6 +216,16 @@ export const zh = {
 			overflow: "自动（溢出恢复）",
 		},
 	},
+	channels: {
+		title: "协作频道",
+		back: "返回列表",
+		empty: "这个项目还没有频道。AI 跳会话协作时会自动创建。",
+		noProject: "请先选择一个项目。",
+		noMessages: "这个频道还没有消息。",
+		messages: "条消息",
+		closed: "已关闭",
+		loadFailed: "读取频道失败，稍后重试。",
+	},
 	permission: {
 		deny: "拒绝",
 		allowAlways: "本项目总是允许",

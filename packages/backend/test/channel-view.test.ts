@@ -1,0 +1,118 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import {
+	isSafeTopic,
+	listChannels,
+	parseMessages,
+	readChannelMessages,
+} from "../src/tools/channel-watch/view";
+
+const roots: string[] = [];
+function makeCwd(): string {
+	const dir = mkdtempSync(join(tmpdir(), "percho-channel-view-"));
+	roots.push(dir);
+	return dir;
+}
+
+afterEach(() => {
+	for (const dir of roots.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
+
+function writeMessages(cwd: string, topic: string, body: string): void {
+	const dir = join(cwd, ".local", "agent-work", "channel", topic);
+	mkdirSync(dir, { recursive: true });
+	writeFileSync(join(dir, "MESSAGES.md"), body, "utf8");
+}
+
+const ENTRY = (at: string, author: string, text: string, closed = false) =>
+	`## ${at} · ${author}${closed ? " · [CLOSED]" : ""}\n\n${text}\n\n---\n`;
+
+describe("parseMessages", () => {
+	it("解析单条消息：时间、作者、正文、非关闭", () => {
+		const [msg] = parseMessages("demo", ENTRY("2026-12-17 11:29", "01a1e210", "第一句话"));
+		expect(msg).toMatchObject({
+			id: "demo#0",
+			at: "2026-12-17 11:29",
+			author: "01a1e210",
+			closed: false,
+			body: "第一句话",
+		});
+	});
+
+	it("解析多条消息并保持文件顺序", () => {
+		const md = ENTRY("2026-12-17 11:29", "aaaa1111", "一") + ENTRY("2026-12-17 11:31", "bbbb2222", "二");
+		const msgs = parseMessages("demo", md);
+		expect(msgs.map((m) => m.body)).toEqual(["一", "二"]);
+		expect(msgs.map((m) => m.id)).toEqual(["demo#0", "demo#1"]);
+	});
+
+	it("CLOSED 标记落在该条消息上", () => {
+		const msgs = parseMessages("demo", ENTRY("2026-12-17 12:00", "aaaa1111", "收工", true));
+		expect(msgs[0]?.closed).toBe(true);
+	});
+
+	it("缺少作者时回落 unknown", () => {
+		const [msg] = parseMessages("demo", "## 2026-12-17 11:29\n\n没有作者\n\n---\n");
+		expect(msg?.author).toBe("unknown");
+	});
+
+	it("正文内部的 --- 保留，只有末尾分隔符被去掉", () => {
+		const md = "## 2026-12-17 11:29 · aaaa1111\n\n上半\n\n---\n\n下半\n\n---\n";
+		const [msg] = parseMessages("demo", md);
+		expect(msg?.body).toBe("上半\n\n---\n\n下半");
+	});
+
+	it("空文件返回空数组", () => {
+		expect(parseMessages("demo", "")).toEqual([]);
+	});
+});
+
+describe("isSafeTopic", () => {
+	it("拒绝路径穿越与多段路径", () => {
+		for (const bad of ["..", ".", "a/b", "a\\b", ""]) {
+			expect(isSafeTopic(bad)).toBe(false);
+		}
+	});
+
+	it("接受普通单段目录名", () => {
+		expect(isSafeTopic("channel-wakeup-impl")).toBe(true);
+	});
+});
+
+describe("listChannels / readChannelMessages", () => {
+	it("列出频道并带上最后一条消息的摘要与关闭态", async () => {
+		const cwd = makeCwd();
+		writeMessages(cwd, "alpha", ENTRY("2026-12-17 10:00", "aaaa1111", "旧消息"));
+		writeMessages(cwd, "beta", ENTRY("2026-12-17 11:00", "bbbb2222", "新消息", true));
+
+		const list = await listChannels(cwd, ["beta"]);
+		expect(list.map((c) => c.topic)).toEqual(["alpha", "beta"]);
+		expect(list[0]).toMatchObject({
+			messageCount: 1,
+			lastAt: "2026-12-17 10:00",
+			closed: false,
+			subscribed: false,
+		});
+		expect(list[1]).toMatchObject({ lastPreview: "新消息", closed: true, subscribed: true });
+	});
+
+	it("没有 MESSAGES.md 的子目录不算频道", async () => {
+		const cwd = makeCwd();
+		mkdirSync(join(cwd, ".local", "agent-work", "channel", "only-spec"), { recursive: true });
+		expect(await listChannels(cwd, [])).toEqual([]);
+	});
+
+	it("频道根不存在时返回空列表而不是抛错", async () => {
+		expect(await listChannels(makeCwd(), [])).toEqual([]);
+	});
+
+	it("读消息：正常返回，topic 穿越或不存在时返回空", async () => {
+		const cwd = makeCwd();
+		writeMessages(cwd, "alpha", ENTRY("2026-12-17 10:00", "aaaa1111", "内容"));
+		expect((await readChannelMessages(cwd, "alpha")).map((m) => m.body)).toEqual(["内容"]);
+		expect(await readChannelMessages(cwd, "../etc")).toEqual([]);
+		expect(await readChannelMessages(cwd, "missing")).toEqual([]);
+	});
+});

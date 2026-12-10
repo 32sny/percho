@@ -49,6 +49,9 @@ export function registerSettingsIpc(backend: PiBackend): void {
 		setContextManagerMode: ({ mode }) => backend.setContextManagerMode(mode),
 		getChannelWatchConfig: () => backend.getChannelWatchConfig(),
 		setChannelWatchEnabled: ({ enabled }) => backend.setChannelWatchEnabled(enabled),
+		// 频道只读视图（一期）：列表与单个频道的消息，不改任何频道状态
+		listChannels: ({ cwd, subscribedTopics }) => backend.listChannels(cwd, subscribedTopics),
+		getChannelMessages: ({ cwd, topic }) => backend.getChannelMessages(cwd, topic),
 		getCodemodeConfig: () => backend.getCodemodeConfig(),
 		setCodemodeEnabled: ({ enabled }) => backend.setCodemodeEnabled(enabled),
 		setCodemodeOnly: ({ only }) => backend.setCodemodeOnly(only),

@@ -34,4 +34,10 @@ export {
 	type SubsPayload,
 } from "./subscriptions";
 export { makeChannelTools } from "./tools";
+export {
+	isSafeTopic,
+	listChannels,
+	parseMessages,
+	readChannelMessages,
+} from "./view";
 export { ChannelWatcher, parseWatchFilename } from "./watcher";

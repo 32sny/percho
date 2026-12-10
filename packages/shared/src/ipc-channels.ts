@@ -1,4 +1,5 @@
 import type { ChannelSubscriptionsSnapshot } from "./channel-subscriptions";
+import type { ChannelMessage, ChannelSummary } from "./channel-view";
 import type { ComposerDocument } from "./composer-document";
 import type {
 	ExtensionDialogRequest,
@@ -376,6 +377,9 @@ export const SETTINGS_CHANNELS = {
 	/** channel-watch 跨会话频道唤醒开关 */
 	getChannelWatchConfig: ch("channelWatch:getConfig")<void, ChannelWatchConfigInfo>(),
 	setChannelWatchEnabled: ch("channelWatch:setEnabled")<{ enabled: boolean }, void>(),
+	/** 频道只读视图（一期）：列表与单个频道的消息，不改任何频道状态 */
+	listChannels: ch("channel:list")<{ cwd: string; subscribedTopics: string[] }, ChannelSummary[]>(),
+	getChannelMessages: ch("channel:messages")<{ cwd: string; topic: string }, ChannelMessage[]>(),
 	/** Code Mode 开关与独占模式配置 */
 	getCodemodeConfig: ch("codemode:getConfig")<void, { enabled: boolean; only: boolean }>(),
 	setCodemodeEnabled: ch("codemode:setEnabled")<{ enabled: boolean }, void>(),

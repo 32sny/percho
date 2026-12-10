@@ -254,6 +254,16 @@ export const en: Messages = {
 			multiSelect: "Select all that apply",
 		},
 	},
+	channels: {
+		title: "Collaboration channels",
+		back: "Back to list",
+		empty: "No channels in this project yet. Agents create them when collaborating across sessions.",
+		noProject: "Select a project first.",
+		noMessages: "No messages in this channel yet.",
+		messages: "messages",
+		closed: "Closed",
+		loadFailed: "Failed to read channels. Try again later.",
+	},
 	permission: {
 		deny: "Deny",
 		allowAlways: "Always allow (this project)",

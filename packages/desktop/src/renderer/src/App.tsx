@@ -2,6 +2,7 @@ import type { TrustRequest } from "@percho/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getPi } from "./api";
 import { ArtifactsDrawer } from "./components/artifacts/ArtifactsDrawer";
+import { ChannelDialog } from "./components/channels/ChannelDialog";
 import { CornerStack } from "./components/chat/CornerStack";
 import { EmptyState } from "./components/chat/EmptyState";
 import { MessageList } from "./components/chat/MessageList";
@@ -183,6 +184,7 @@ export default function App() {
 			{/* 悬浮贡献层：内容列之后、设置弹窗之前（z-20 < z-40，插件层永在弹窗之下） */}
 			<RegionHost region={UI_REGIONS.AppOverlay} />
 			<SettingsDialog />
+			<ChannelDialog />
 			<TrustDialog requests={trustRequests} onRespond={respondTrust} />
 			<Toaster />
 		</div>

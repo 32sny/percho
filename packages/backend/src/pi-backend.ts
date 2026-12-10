@@ -27,7 +27,9 @@ import type {
 	AvailableModel,
 	ChangePendingMessageRequest,
 	ChangePendingMessageResult,
+	ChannelMessage,
 	ChannelSubscriptionsSnapshot,
+	ChannelSummary,
 	ComposerDocument,
 	ContextManagerMode,
 	ContextUsageInfo,
@@ -181,7 +183,9 @@ import { SettingsService } from "./settings/settings";
 import { slashCommandsForLoader, slashCommandsForSession } from "./slash-commands";
 import { makeAskUserTool } from "./tools/ask-user";
 import {
+	listChannels,
 	makeChannelWatchExtension,
+	readChannelMessages,
 	readChannelWatchEnabled,
 	writeChannelWatchEnabled,
 } from "./tools/channel-watch";
@@ -2673,6 +2677,15 @@ export class PiBackend {
 			throw err; // ipcMain.handle，reject 传回 renderer
 		}
 		log.info("channel watch enabled", enabled);
+	}
+
+	/** 频道只读视图（一期）：列表与单个频道的消息，不改任何频道状态 */
+	listChannels(cwd: string, subscribedTopics: string[]): Promise<ChannelSummary[]> {
+		return listChannels(cwd, subscribedTopics);
+	}
+
+	getChannelMessages(cwd: string, topic: string): Promise<ChannelMessage[]> {
+		return readChannelMessages(cwd, topic);
 	}
 
 	getCodemodeConfig(): { enabled: boolean; only: boolean } {
