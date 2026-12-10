@@ -1,6 +1,6 @@
 import { useT } from "../../i18n";
 import { useChannelViewStore } from "../../stores/channel-view";
-import { ChannelIcon } from "../icons";
+import { ChannelBell } from "../channels/ChannelBell";
 
 /**
  * 左栏「协作频道」导航行（对齐上游：单个入口，频道列表在主区域展开）。
@@ -27,8 +27,8 @@ export function ChannelSection() {
 			onClick={() => setView(active ? "chat" : "channels")}
 			aria-pressed={active}
 		>
-			<span className="grid h-4 w-4 shrink-0 place-items-center text-ink-faint" aria-hidden="true">
-				<ChannelIcon size={13} />
+			<span className="grid h-4 w-4 shrink-0 place-items-center" aria-hidden="true">
+				<ChannelBell />
 			</span>
 			<span className="min-w-0 flex-1 truncate text-left">{t("channels.title")}</span>
 			{total > 0 && <span className="shrink-0 text-ui-11 text-ink-faint">{total}</span>}

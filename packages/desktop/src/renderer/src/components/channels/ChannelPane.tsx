@@ -2,7 +2,7 @@ import type { ChannelMessage } from "@percho/shared";
 import { useState } from "react";
 import { getPi } from "../../api";
 import { useT } from "../../i18n";
-import { useChannelViewStore } from "../../stores/channel-view";
+import { type ChannelFilter, useChannelViewStore } from "../../stores/channel-view";
 import { ArrowLeftIcon, ArrowUpIcon } from "../icons";
 import { Tooltip } from "../ui/Tooltip";
 import { ChannelAvatar } from "./ChannelAvatar";
@@ -27,7 +27,6 @@ export function ChannelPane() {
 	const backToList = useChannelViewStore((s) => s.backToList);
 	const openTopic = useChannelViewStore((s) => s.openTopic);
 
-	const total = groups.reduce((sum, group) => sum + group.channels.length, 0);
 	const closed = active
 		? (groups.find((group) => group.cwd === active.cwd)?.channels.find((c) => c.topic === active.topic)
 				?.closed ?? false)
@@ -46,7 +45,10 @@ export function ChannelPane() {
 						<span>{t("channels.back")}</span>
 					</button>
 				) : (
-					<h1 className="text-ui-15 font-semibold text-ink">{t("channels.title")}</h1>
+					<div className="flex items-center justify-between gap-3">
+						<h1 className="text-ui-15 font-semibold text-ink">{t("channels.title")}</h1>
+						<ChannelFilterTabs />
+					</div>
 				)}
 				{active && (
 					<div className="mt-2 flex items-baseline gap-2">
@@ -70,11 +72,35 @@ export function ChannelPane() {
 
 			<div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6 thin-scrollbar">
 				{error && <p className="py-2 text-ui-12 text-err">{t("channels.loadFailed")}</p>}
-				{!active && total === 0 && <p className="py-6 text-ui-13 text-ink-faint">{t("channels.empty")}</p>}
-				{!active && total > 0 && <ChannelGroups onOpen={openTopic} />}
+				{!active && <ChannelGroups onOpen={openTopic} />}
 				{active && <ChannelMessages messages={messages} environment={active.cwd} />}
 			</div>
 			{active && <ChannelComposer cwd={active.cwd} topic={active.topic} />}
+		</div>
+	);
+}
+
+/** 过滤分段：频道（active）/ 已归档（archived）/ 全部（all），对齐上游三档 */
+function ChannelFilterTabs() {
+	const t = useT();
+	const filter = useChannelViewStore((s) => s.filter);
+	const setFilter = useChannelViewStore((s) => s.setFilter);
+	const options: ChannelFilter[] = ["active", "archived", "all"];
+	return (
+		<div className="flex items-center gap-0.5 rounded-lg bg-hover p-0.5">
+			{options.map((value) => (
+				<button
+					key={value}
+					type="button"
+					className={`rounded-md px-2 py-1 text-ui-11 transition-colors ${
+						filter === value ? "bg-surface text-ink shadow-soft" : "text-ink-faint hover:text-ink-2"
+					}`}
+					onClick={() => setFilter(value)}
+					aria-pressed={filter === value}
+				>
+					{t(`channels.${value}`)}
+				</button>
+			))}
 		</div>
 	);
 }
@@ -83,9 +109,22 @@ export function ChannelPane() {
 function ChannelGroups({ onOpen }: { onOpen: (cwd: string, topic: string) => void }) {
 	const t = useT();
 	const groups = useChannelViewStore((s) => s.groups);
+	const filter = useChannelViewStore((s) => s.filter);
+	// 归档折叠在「已归档」档下；「频道」只看未关闭的，「全部」两档合并
+	const visible = groups
+		.map((group) => ({
+			...group,
+			channels: group.channels.filter((channel) =>
+				filter === "all" ? true : filter === "archived" ? channel.closed : !channel.closed,
+			),
+		}))
+		.filter((group) => group.channels.length > 0);
+	if (visible.length === 0) {
+		return <p className="py-6 text-ui-13 text-ink-faint">{t(`channels.empty_${filter}`)}</p>;
+	}
 	return (
 		<div className="flex flex-col gap-4 pt-2">
-			{groups.map((group) => (
+			{visible.map((group) => (
 				<section key={group.cwd} className="flex flex-col gap-0.5">
 					<div className="truncate px-2 text-ui-11 text-ink-faint" title={group.cwd}>
 						{group.projectName}
