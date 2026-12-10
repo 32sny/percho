@@ -146,7 +146,10 @@ function identity(session: { sessionId: string }, runtimeId: string) {
 	return { sessionId: session.sessionId, runtimeId };
 }
 
-describe("managed image payload: default SDK normalization and recovery", () => {
+// 真实 2400×1600 PNG 走 SDK 原生缩放 + 取消重发：CI 的 Intel Mac runner 上单例 5.5–5.9s，
+// 默认 5000ms 会误杀（linux/win/arm64 均能过）。这里按真实耗时给 15s 预算，
+// 只放宽超时、不放宽任何断言。
+describe("managed image payload: default SDK normalization and recovery", { timeout: 15_000 }, () => {
 	it("[G4 image-default-resize] a real 2400x1600 PNG is normalized by the native SDK path and the model context carries the scaled image", async () => {
 		const fixture = await sdkFixture({ model: MODEL_20K, settings: SETTINGS });
 		const control = requireControl(fixture.session);
