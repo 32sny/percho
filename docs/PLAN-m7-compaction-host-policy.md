@@ -124,7 +124,7 @@
 | D | ✅ **已完成（2026-12-10，已提交 `777d2f6`）**：排查上游 `4cda980` 渲染层全部改动后只补两处——① `reducer` 的 `compaction_pause` 同时清 `compacting`/`phase`/`agentActive`/`retrying`（否则暂停后输入区一直显运行中）；② `use-composer-send.ts` 排队上限加 `agentActive` 前置（暂停后新消息可携带旧队列解锁）。**不取**：`QueueBar` 多条展示、`summarizationRetry` 三事件（均与暂停链路无关的独立特性）；**未做**：重连/切会话恢复（上游靠 `SessionBaseline.compactionPause`，fork 无此结构） | ✅ typecheck 零错；desktop 141 文件 / 1750 全绿；shared 37 |
 | E | 取 `compaction-request.test.ts`（1120 行），剥离 SSH/remote 依赖 | backend 全量绿 |
 | F | ✅ **已完成（2026-12-10）**：`request-policy` 的 `maxRetries: 3→5`、`maxAgentDelayMs: 8000→32000`；新增 `test/retry-policy.test.ts`（两套策略各断言 5 次重试 + 2/4/8/16/32 退避 + 共 6 次调用）；`docs/sdk.md` 同步重试与压缩原因口径（含删除旧标记层描述） | ✅ typecheck 零错；backend 125 文件 / 1267 全绿（串行） |
-| G | `1145c7a` 剩余部分（context usage 不跨模型重用；reducer 尾段修复已单独入库 `214cb71`） | 全量绿 |
+| G | ✅ **已完成（2026-12-10，已提交 `c84ae5e`）**：排查发现**实现早已就位**——SDK 侧 `_hostUsageRoute` + `estimateProjectedContextTokens(…, model)` 已随 1.7.0 补丁（`79babfb`）落地，应用侧 pending 先进先出认领已随 `214bc71` 入库。本轮补上**缺失的回归保护**：两例测试分别验证「换 provider/id 后不沿用旧 usage」与「同路由仅改窗口仍保留 usage」，并同步 `pending-user.ts` 的认领口径注释 | ✅ typecheck 零错；backend 125 文件 / 1271 全绿（串行） |
 
 ### 阶段 C 通道选型（2026-12-10 已定论：复用 SDK 原生 `compaction_pause` 事件）
 
