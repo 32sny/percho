@@ -123,7 +123,7 @@
 | C | ✅ **组件渲染已完成（2026-12-10）**：`shared/src/session.ts` re-export `CompactionPause`；`transcript/types.ts` 加 `compactionPause` 字段；`reducer.ts` 事件清单 + case；desktop `transcript.ts` 的 `loadHistory` 同步；新建 `CompactionPauseNote.tsx` + 挂到 `MessageList`（`retrying` 之后）+ 组件测试 5 例（四类 reason 中文 + 英文）。**未做**：`session:getCompactionPause` 重连恢复 IPC | ✅ typecheck 零错；desktop 141 文件 / 1749 全绿（串行）；shared 37；backend 1294（串行） |
 | D | 渲染层调和（MessageList / sessions / reducer / types / Composer / QueueBar / use-composer-send）+ 建 `CompactionPauseNote`。**`use-composer-send.ts` 只改 1 处**（第 646 行补 `agentActive` 条件），压缩门禁保留 fork 的 `compaction-gate.ts` 不合并 | desktop 全量绿 |
 | E | 取 `compaction-request.test.ts`（1120 行），剥离 SSH/remote 依赖 | backend 全量绿 |
-| F | 嫁接 `6fb7fc9`：`request-policy` 的 `maxRetries: 3→5`、`maxAgentDelayMs: 8000→32000`；`docs/sdk.md` 文案 | backend 全量绿 |
+| F | ✅ **已完成（2026-12-10）**：`request-policy` 的 `maxRetries: 3→5`、`maxAgentDelayMs: 8000→32000`；新增 `test/retry-policy.test.ts`（两套策略各断言 5 次重试 + 2/4/8/16/32 退避 + 共 6 次调用）；`docs/sdk.md` 同步重试与压缩原因口径（含删除旧标记层描述） | ✅ typecheck 零错；backend 125 文件 / 1267 全绿（串行） |
 | G | `1145c7a` 剩余部分（context usage 不跨模型重用；reducer 尾段修复已单独入库 `214cb71`） | 全量绿 |
 
 ### 阶段 C 通道选型（2026-12-10 已定论：复用 SDK 原生 `compaction_pause` 事件）
