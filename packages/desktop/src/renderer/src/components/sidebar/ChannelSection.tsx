@@ -7,12 +7,11 @@ import { type ChannelFilter, useChannelViewStore } from "../../stores/channel-vi
 import { useProjectsStore } from "../../stores/projects";
 import { pushToast } from "../../stores/toasts";
 import { ChannelBell } from "../channels/ChannelBell";
-import { CopyIcon, PencilIcon, TrashIcon } from "../icons";
+import { ChevronDownIcon, CopyIcon, PencilIcon, TrashIcon } from "../icons";
 import { RenamePopover } from "../session/RenamePopover";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import type { ContextMenuItem } from "../ui/ContextMenu";
 import { ContextMenu } from "../ui/ContextMenu";
-import { Dropdown } from "../ui/Dropdown";
 import type { MenuAnchor } from "../ui/place-menu";
 
 /**
@@ -334,7 +333,12 @@ function knownProjectCwds(): string[] {
 	return [...set];
 }
 
-/** 「建到：<项目>」下拉：新建频道时选落点，避免全局只能落在当前选中项目 */
+/**
+ * 「建到：<项目>」选择：**表单内联展开**，不用悬浮层。
+ *
+ * 侧栏窄且滚动容器会裁剪，`Dropdown` 又是向上展开的（原本给 Composer 用），放在这里会盖住会话列表。
+ * 内联列表不参与定位，天然不受裁剪影响。
+ */
 function ProjectPicker({
 	value,
 	options,
@@ -345,6 +349,8 @@ function ProjectPicker({
 	onPick: (cwd: string) => void;
 }) {
 	const t = useT();
+	const [open, setOpen] = useState(false);
+
 	if (options.length <= 1) {
 		return (
 			<span className="px-1 text-ui-11 text-ink-faint">
@@ -352,34 +358,37 @@ function ProjectPicker({
 			</span>
 		);
 	}
+
 	return (
-		<div className="px-1">
-			<Dropdown
-				trigger={
-					<span className="text-ui-11 text-ink-faint">
-						{t("channels.createTarget", { project: projectNameOf(value) })}
-					</span>
-				}
+		<div className="flex flex-col gap-1 px-1">
+			<button
+				type="button"
+				className="flex items-center gap-1 self-start rounded-md px-1 text-ui-11 text-ink-faint transition-colors hover:text-ink-2"
+				onClick={() => setOpen((prev) => !prev)}
+				aria-expanded={open}
 			>
-				{(close) => (
-					<div className="flex flex-col">
-						{options.map((cwd) => (
-							<button
-								key={cwd}
-								type="button"
-								className="truncate rounded-md px-2 py-1.5 text-left text-ui-12 text-ink-2 transition-colors hover:bg-hover hover:text-ink"
-								onClick={() => {
-									onPick(cwd);
-									close();
-								}}
-								title={cwd}
-							>
-								{projectNameOf(cwd)}
-							</button>
-						))}
-					</div>
-				)}
-			</Dropdown>
+				<span className="truncate">{t("channels.createTarget", { project: projectNameOf(value) })}</span>
+				<ChevronDownIcon />
+			</button>
+			{open && (
+				<div className="flex flex-col rounded-md bg-surface p-0.5 shadow-pop">
+					{options.map((cwd) => (
+						<button
+							key={cwd}
+							type="button"
+							className={`truncate rounded px-2 py-1 text-left text-ui-12 transition-colors hover:bg-hover ${
+								cwd === value ? "text-ink" : "text-ink-2"
+							}`}
+							onClick={() => {
+								onPick(cwd);
+								setOpen(false);
+							}}
+						>
+							{projectNameOf(cwd)}
+						</button>
+					))}
+				</div>
+			)}
 		</div>
 	);
 }
