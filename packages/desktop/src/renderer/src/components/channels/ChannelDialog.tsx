@@ -58,6 +58,12 @@ export function ChannelDialog() {
 						<h2 className="text-ui-14 leading-[calc(1.25_/_0.875)] font-semibold text-ink">
 							{activeTopic ? `#${activeTopic}` : t("channels.title")}
 						</h2>
+						{/* 频道按项目隔离：不标出看的是哪个项目，空列表会被误认为“没有频道” */}
+						{cwd && (
+							<span className="max-w-[260px] truncate text-ui-12 text-ink-faint" title={cwd}>
+								{cwd.split(/[\\/]/).filter(Boolean).at(-1) ?? cwd}
+							</span>
+						)}
 					</div>
 					<button
 						type="button"
@@ -72,7 +78,7 @@ export function ChannelDialog() {
 				<div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4 thin-scrollbar">
 					{error && <p className="py-2 text-ui-12 text-danger">{t("channels.loadFailed")}</p>}
 					{!cwd && <p className="py-6 text-ui-13 text-ink-faint">{t("channels.noProject")}</p>}
-					{cwd && messages === null && <ChannelList channels={channels} onOpen={openTopic} />}
+					{cwd && messages === null && <ChannelList channels={channels} onOpen={openTopic} />}{" "}
 					{cwd && messages !== null && <ChannelMessages topic={activeTopic ?? ""} messages={messages} />}
 				</div>
 			</div>
