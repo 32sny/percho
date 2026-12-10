@@ -264,44 +264,44 @@ export function InteractionDock({ sessionId }: { sessionId: string | null }) {
 					)}
 
 					{shown.kind !== "questions" && (
-					<div className="flex items-center gap-0.5">
-						<span className="text-ui-11 text-ink-faint">{hint}</span>
-						<div className="ml-auto flex items-center gap-0.5">
-							{shown.timeoutMs !== undefined && (
-								<span className="mr-1 text-ui-11 text-ink-faint">{t("interaction.timedOutNote")}</span>
-							)}
-							{shown.kind === "confirm" ? (
-								<>
-									<GhostAction onClick={() => void respond({ cancelled: true })}>
-										{t("interaction.no")}
-									</GhostAction>
-									<GhostAction strong onClick={() => void respond({ confirmed: true })}>
-										{t("interaction.yes")}
-									</GhostAction>
-								</>
-							) : (
-								<>
-									<GhostAction onClick={() => void respond({ cancelled: true })}>
-										{t("interaction.cancel")}
-									</GhostAction>
-									{(shown.kind === "input" || shown.kind === "editor") && (
-										<GhostAction
-											strong
-											onClick={() => {
-												const value =
-													shown.kind === "input"
-														? (inputRef.current?.value ?? "")
-														: (editorRef.current?.value ?? shown.prefill ?? "");
-												void respond({ value });
-											}}
-										>
-											{t("interaction.submit")}
+						<div className="flex items-center gap-0.5">
+							<span className="text-ui-11 text-ink-faint">{hint}</span>
+							<div className="ml-auto flex items-center gap-0.5">
+								{shown.timeoutMs !== undefined && (
+									<span className="mr-1 text-ui-11 text-ink-faint">{t("interaction.timedOutNote")}</span>
+								)}
+								{shown.kind === "confirm" ? (
+									<>
+										<GhostAction onClick={() => void respond({ cancelled: true })}>
+											{t("interaction.no")}
 										</GhostAction>
-									)}
-								</>
-							)}
+										<GhostAction strong onClick={() => void respond({ confirmed: true })}>
+											{t("interaction.yes")}
+										</GhostAction>
+									</>
+								) : (
+									<>
+										<GhostAction onClick={() => void respond({ cancelled: true })}>
+											{t("interaction.cancel")}
+										</GhostAction>
+										{(shown.kind === "input" || shown.kind === "editor") && (
+											<GhostAction
+												strong
+												onClick={() => {
+													const value =
+														shown.kind === "input"
+															? (inputRef.current?.value ?? "")
+															: (editorRef.current?.value ?? shown.prefill ?? "");
+													void respond({ value });
+												}}
+											>
+												{t("interaction.submit")}
+											</GhostAction>
+										)}
+									</>
+								)}
+							</div>
 						</div>
-					</div>
 					)}
 				</div>
 			</div>

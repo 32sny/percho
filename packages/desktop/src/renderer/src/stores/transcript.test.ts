@@ -1905,8 +1905,7 @@ describe("REDUCED_EVENT_TYPES 与 reducer 分支对齐（单一事实源）", ()
 });
 
 describe("压缩暂停投影（compaction_pause）", () => {
-	const pauseEvent = (pause: unknown) =>
-		({ type: "compaction_pause", pause }) as unknown as SessionEvent;
+	const pauseEvent = (pause: unknown) => ({ type: "compaction_pause", pause }) as unknown as SessionEvent;
 
 	beforeEach(() => {
 		useTranscriptStore.setState({ bySession: {} });
@@ -1949,9 +1948,7 @@ describe("压缩暂停投影（compaction_pause）", () => {
 		useTranscriptStore.getState().applyEvent("s1", pauseEvent({ reason: "nothing-to-compact" }));
 		const after = useTranscriptStore.getState().bySession.s1?.messages.length ?? 0;
 		expect(after).toBe(before);
-		expect(useTranscriptStore.getState().bySession.s1?.compactionPause?.reason).toBe(
-			"nothing-to-compact",
-		);
+		expect(useTranscriptStore.getState().bySession.s1?.compactionPause?.reason).toBe("nothing-to-compact");
 	});
 });
 

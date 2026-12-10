@@ -1,9 +1,10 @@
 import type {
-	AgentSessionEvent as PiAgentSessionEvent,
 	CompactionPause,
+	AgentSessionEvent as PiAgentSessionEvent,
 } from "@earendil-works/pi-coding-agent";
 
 export type { CompactionPause };
+
 import type { AskUserReceipt } from "./ask-user";
 import type { ComposerDocument } from "./composer-document";
 import type { MessageControlUpdateEvent } from "./message-control";

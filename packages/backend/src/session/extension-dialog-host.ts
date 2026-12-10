@@ -168,9 +168,7 @@ export class ExtensionDialogHost {
 		this.settle(
 			requestId,
 			"answered",
-			"value" in answer && typeof answer.value === "string"
-				? answer.value
-				: CANCEL_VALUE[entry.request.kind],
+			"value" in answer && typeof answer.value === "string" ? answer.value : CANCEL_VALUE[entry.request.kind],
 		);
 	}
 

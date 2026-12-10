@@ -1,20 +1,20 @@
 import { parseSessionEntries, type SessionEntry, type SessionManager } from "@earendil-works/pi-coding-agent";
 import {
+	ASK_USER_TOOL_NAME,
 	applyPerchoSubagentNotification,
 	applySubagentNotification,
-	ASK_USER_TOOL_NAME,
 	composerDocumentText,
 	extractSubagentRuns,
 	type ImageInput,
+	modelGenerationStats,
 	PERCHO_SUBAGENT_NOTIFICATION_TYPE,
 	type PerchoSubagentNotificationDetails,
-	modelGenerationStats,
 	parseExpandedSkillInvocation,
 	parsePerchoSubagentNotification,
 	parseSubagentNotification,
 	previewExcerpt,
-	readComposerDocument,
 	readAskUserReceipt,
+	readComposerDocument,
 	type SessionMessage,
 	type SessionNavigationEntry,
 	type SessionToolCall,
@@ -307,8 +307,7 @@ export function toBranchSessionMessages(
 	}
 	const raw: unknown[] = [];
 	for (const entry of branch) {
-		if (entry.type === "message")
-			raw.push({ ...entry.message, sourceErrorOmitted: omitted.has(entry.id) });
+		if (entry.type === "message") raw.push({ ...entry.message, sourceErrorOmitted: omitted.has(entry.id) });
 		else if (entry.type === "compaction") raw.push(compactionMarker(entry));
 		else if (
 			entry.type === "custom_message" &&

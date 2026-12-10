@@ -179,6 +179,7 @@ import { ModelPrefsService } from "./settings/model-prefs";
 import { makeQuotaService } from "./settings/quota";
 import { SettingsService } from "./settings/settings";
 import { slashCommandsForLoader, slashCommandsForSession } from "./slash-commands";
+import { makeAskUserTool } from "./tools/ask-user";
 import {
 	makeChannelWatchExtension,
 	readChannelWatchEnabled,
@@ -201,7 +202,6 @@ import {
 	type SubagentRunHandle,
 } from "./tools/subagent";
 import { applySubagentMutex, resolveSubagentPreferBuiltin } from "./tools/subagent/mutex";
-import { makeAskUserTool } from "./tools/ask-user";
 import { makeSubagentRelationsExtension } from "./tools/subagent-relations";
 import { makeTodoTool } from "./tools/todo";
 import { makeTodoReminderExtension } from "./tools/todo-reminder";

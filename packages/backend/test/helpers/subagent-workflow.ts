@@ -145,21 +145,21 @@ export async function workflow(
 			.finally(() => options?.signal?.removeEventListener("abort", abort));
 		return stream;
 	});
-	const backend = new PiBackend({ projectTrust, permissionGates, subagentPreferBuiltin: true }) as CompatBackend;
+	const backend = new PiBackend({
+		projectTrust,
+		permissionGates,
+		subagentPreferBuiltin: true,
+	}) as CompatBackend;
 	{
-		const registryOf = () =>
-			(backend as unknown as { registry: SessionRegistry }).registry;
+		const registryOf = () => (backend as unknown as { registry: SessionRegistry }).registry;
 		// 上游 baseline.transcript 是 live-transcript 子系统的规范化投影（含嵌套子代理产物合并）；
 		// fork 不移植该子系统，这里做测试需要的最小文本投影：{ kind, text } 逐条。
 		const textOf = (content: unknown): string => {
 			if (typeof content === "string") return content;
 			if (!Array.isArray(content)) return "";
 			return content
-				.filter(
-					(block): block is { type: string; text: string } =>
-						Boolean(
-							block && typeof block === "object" && (block as { type?: unknown }).type === "text",
-						),
+				.filter((block): block is { type: string; text: string } =>
+					Boolean(block && typeof block === "object" && (block as { type?: unknown }).type === "text"),
 				)
 				.map((block) => block.text)
 				.join("\n");
@@ -167,9 +167,9 @@ export async function workflow(
 		const baselineOf = (id: string) => {
 			const entry = registryOf().get(id);
 			if (!entry) throw new Error(`Session not found: ${id}`);
-			const meta = (
-				backend as unknown as { catalogMeta: (meta: SessionMeta) => SessionMeta }
-			).catalogMeta(registryOf().toMeta(entry));
+			const meta = (backend as unknown as { catalogMeta: (meta: SessionMeta) => SessionMeta }).catalogMeta(
+				registryOf().toMeta(entry),
+			);
 			const messages = (entry.session.messages as ReadonlyArray<{ role: string; content?: unknown }>).map(
 				(message) => ({ kind: message.role, text: textOf(message.content) }),
 			);

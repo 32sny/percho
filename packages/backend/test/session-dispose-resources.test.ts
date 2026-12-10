@@ -367,14 +367,7 @@ describe("registered session lifetime uses real pending resources and auxiliary 
 			if (path === "normal")
 				await expect(fixture.backend.closeSession(`aux-${path}`)).rejects.toThrow("history fault");
 			else expect(fixture.backend.dispose()).toBeUndefined();
-			for (const spy of [
-				fixture.historyCancel,
-				channelSpy,
-				streamSpy,
-				rateSpy,
-				trace,
-				fixture.watcher,
-			])
+			for (const spy of [fixture.historyCancel, channelSpy, streamSpy, rateSpy, trace, fixture.watcher])
 				expect(spy).toHaveBeenCalledOnce();
 			expect(internal.registry.has(`aux-${path}`)).toBe(false);
 			expect(await fixture.permission).toBe(false);
