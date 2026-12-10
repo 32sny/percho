@@ -112,6 +112,7 @@ export function Sidebar() {
 					style={{ "--edge-fade-size": "16px" } as CSSProperties}
 					className="edge-fade min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-2 pt-0.5 pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
 				>
+					<ChannelSection />
 					{data.daily && (
 						<SidebarGroup group={data.daily} activeSessionId={activeSessionId} batching={batching} />
 					)}
@@ -130,7 +131,6 @@ export function Sidebar() {
 							);
 						}}
 					/>
-					<ChannelSection />
 					{empty && (
 						<p className="px-1.5 py-6 text-center text-ui-12 text-ink-faint">
 							{search ? t("sidebar.searchEmpty") : t("sidebar.noSessions")}

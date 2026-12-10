@@ -260,6 +260,7 @@ export const en: Messages = {
 		empty: "No channels in this project yet. Agents create them when collaborating across sessions.",
 		noProject: "Select a project first.",
 		noMessages: "No messages in this channel yet.",
+		subtitle: "Project · {project} · {count} messages",
 		total: "{count} messages",
 		messages: "messages",
 		closed: "Closed",

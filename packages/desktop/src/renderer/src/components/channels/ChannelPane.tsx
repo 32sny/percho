@@ -3,7 +3,7 @@ import { useState } from "react";
 import { getPi } from "../../api";
 import { useT } from "../../i18n";
 import { useChannelViewStore } from "../../stores/channel-view";
-import { ArrowUpIcon } from "../icons";
+import { ArrowUpIcon, ChannelIcon } from "../icons";
 import { Tooltip } from "../ui/Tooltip";
 
 /**
@@ -74,6 +74,14 @@ export function ChannelPane() {
 	);
 }
 
+/** 频道最后活动时间的短格式：`2026-12-10 15:44:54` → `12-10`；旧格式只有时刻则原样 */
+function shortDate(at: string | null): string {
+	if (!at) return "";
+	const full = /(\d{4})-(\d{2})-(\d{2})/.exec(at);
+	if (full) return `${full[2]}-${full[3]}`;
+	return at.slice(0, 5);
+}
+
 function ChannelGroups({ onOpen }: { onOpen: (cwd: string, topic: string) => void }) {
 	const t = useT();
 	const groups = useChannelViewStore((s) => s.groups);
@@ -89,20 +97,26 @@ function ChannelGroups({ onOpen }: { onOpen: (cwd: string, topic: string) => voi
 							<li key={`${group.cwd}:${channel.topic}`}>
 								<button
 									type="button"
-									className="flex w-full flex-col gap-0.5 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-hover"
+									className="flex w-full items-start gap-2.5 rounded-lg px-2 py-2 text-left transition-colors hover:bg-hover"
 									onClick={() => void onOpen(group.cwd, channel.topic)}
 								>
-									<div className="flex items-baseline justify-between gap-3">
-										<span className="truncate text-ui-13 text-ink">#{channel.topic}</span>
-										<span className="shrink-0 text-ui-11 text-ink-faint">
+									<span
+										className="mt-0.5 grid h-4 w-4 shrink-0 place-items-center text-ink-faint"
+										aria-hidden="true"
+									>
+										<ChannelIcon size={13} />
+									</span>
+									<span className="flex min-w-0 flex-1 flex-col gap-0.5">
+										<span className="flex items-baseline justify-between gap-3">
+											<span className="truncate text-ui-13 text-ink">{channel.topic}</span>
+											<span className="shrink-0 text-ui-11 text-ink-faint">{shortDate(channel.lastAt)}</span>
+										</span>
+										<span className="truncate text-ui-11 text-ink-faint">
 											{channel.closed
 												? t("channels.closed")
-												: t("channels.total", { count: channel.messageCount })}
+												: t("channels.subtitle", { project: group.projectName, count: channel.messageCount })}
 										</span>
-									</div>
-									{channel.lastPreview && (
-										<span className="truncate text-ui-12 text-ink-dim">{channel.lastPreview}</span>
-									)}
+									</span>
 								</button>
 							</li>
 						))}
@@ -120,30 +134,41 @@ function ChannelMessages({ messages }: { messages: ChannelMessage[] | null }) {
 	}
 	return (
 		<div className="flex flex-col gap-6 pt-2">
-			{messages.map((message) => (
-				<article key={message.id} className="flex flex-col gap-1.5">
-					<div className="flex items-baseline gap-2">
-						<span
+			{messages.map((message) => {
+				// 人类发言靠右并带气泡底：与聊天里「自己说的话」一致，一眼区分「我说的」和「会话说的」
+				const isHuman = message.author === "human";
+				return (
+					<article
+						key={message.id}
+						className={`flex flex-col gap-1.5 ${isHuman ? "items-end" : "items-stretch"}`}
+					>
+						<div className="flex items-baseline gap-2">
+							<span
+								className={
+									isHuman ? "text-ui-13 font-medium text-accent" : "text-ui-13 font-medium text-ink-2"
+								}
+							>
+								{message.author}
+							</span>
+							<span className="text-ui-11 text-ink-faint">{message.at}</span>
+							{message.closed && (
+								<span className="rounded-md bg-hover px-1.5 py-0.5 text-ui-11 text-ink-faint">
+									{t("channels.closed")}
+								</span>
+							)}
+						</div>
+						<p
 							className={
-								message.author === "human"
-									? "text-ui-13 font-medium text-accent"
-									: "text-ui-13 font-medium text-ink-2"
+								isHuman
+									? "max-w-[85%] whitespace-pre-wrap break-words rounded-2xl bg-hover px-3.5 py-2 text-ui-14 leading-relaxed text-ink select-text"
+									: "whitespace-pre-wrap break-words text-ui-14 leading-relaxed text-ink-2 select-text"
 							}
 						>
-							{message.author}
-						</span>
-						<span className="text-ui-11 text-ink-faint">{message.at}</span>
-						{message.closed && (
-							<span className="rounded-md bg-hover px-1.5 py-0.5 text-ui-11 text-ink-faint">
-								{t("channels.closed")}
-							</span>
-						)}
-					</div>
-					<p className="whitespace-pre-wrap break-words text-ui-14 leading-relaxed text-ink-2 select-text">
-						{message.body}
-					</p>
-				</article>
-			))}
+							{message.body}
+						</p>
+					</article>
+				);
+			})}
 		</div>
 	);
 }
