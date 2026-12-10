@@ -3,6 +3,8 @@ import { useState } from "react";
 import { getPi } from "../../api";
 import { useT } from "../../i18n";
 import { useChannelViewStore } from "../../stores/channel-view";
+import { ArrowUpIcon } from "../icons";
+import { Tooltip } from "../ui/Tooltip";
 
 /**
  * 频道主区域（对齐上游形态）：占据聊天区位置，跨项目频道列表 ↔ 单个频道的消息流。
@@ -23,7 +25,7 @@ export function ChannelPane() {
 
 	return (
 		<div className="relative flex min-h-0 flex-1 flex-col">
-			<div className="flex shrink-0 items-center gap-3 border-b border-border px-6 py-2.5">
+			<div className="flex shrink-0 items-center gap-3 px-6 py-2.5">
 				{active && (
 					<button
 						type="button"
@@ -80,29 +82,41 @@ function ChannelComposer({ cwd, topic }: { cwd: string; topic: string }) {
 		}
 	};
 
+	// 与聊天输入框同一套设计语言（docs/ui.md）：圆角容器 + 无边框输入 + 32×32 圆形发送钮。
+	// 不画结构分隔线（规范：非必要不画），靠容器自身的 border 与阴影分层。
 	return (
-		<div className="shrink-0 border-t border-border px-6 py-3">
-			<div className="flex items-end gap-2">
-				<textarea
-					className="max-h-32 min-h-[38px] flex-1 resize-none rounded-lg bg-hover px-3 py-2 text-ui-13 text-ink outline-none placeholder:text-ink-faint"
-					placeholder={t("channels.postPlaceholder")}
-					value={text}
-					onChange={(event) => setText(event.target.value)}
-					onKeyDown={(event) => {
-						if (event.key === "Enter" && !event.shiftKey) {
-							event.preventDefault();
-							void send();
-						}
-					}}
-				/>
-				<button
-					type="button"
-					className="rounded-lg bg-accent px-3 py-2 text-ui-13 text-on-accent transition-opacity disabled:opacity-40"
-					disabled={!text.trim() || sending}
-					onClick={() => void send()}
-				>
-					{t("channels.send")}
-				</button>
+		<div className="shrink-0 px-6 pb-3">
+			<div className="relative mx-auto max-w-[760px]">
+				<div className="rounded-[20px] border-[0.5px] border-border bg-surface shadow-soft">
+					<div className="px-4 pt-3">
+						<textarea
+							className="max-h-[200px] w-full resize-none bg-transparent text-ui-14 leading-relaxed text-ink outline-none placeholder:text-ink-faint select-text thin-scrollbar"
+							rows={1}
+							placeholder={t("channels.postPlaceholder")}
+							value={text}
+							onChange={(event) => setText(event.target.value)}
+							onKeyDown={(event) => {
+								if (event.key === "Enter" && !event.shiftKey) {
+									event.preventDefault();
+									void send();
+								}
+							}}
+						/>
+					</div>
+					<div className="flex items-center justify-end gap-2 px-3 pb-2">
+						<Tooltip label={t("channels.send")} align="end">
+							<button
+								type="button"
+								className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-ink text-on-ink transition-colors hover:bg-ink-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-faint disabled:opacity-30"
+								disabled={!text.trim() || sending}
+								onClick={() => void send()}
+								aria-label={t("channels.send")}
+							>
+								<ArrowUpIcon size={20} />
+							</button>
+						</Tooltip>
+					</div>
+				</div>
 			</div>
 		</div>
 	);
