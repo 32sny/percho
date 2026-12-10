@@ -29,14 +29,13 @@ describe("readCompactionGuardConfig", () => {
 		expect(readCompactionGuardConfig(dir)).toEqual(DEFAULT_COMPACTION_GUARD_CONFIG);
 	});
 
-	it("默认值 = 产品行为（默认常开、80%、cap 0.5、保护区 2、300 字符、30s 冷却）", () => {
+	it("默认值 = 产品行为（默认常开、80%、cap 0.5、保护区 2、300 字符）", () => {
 		expect(DEFAULT_COMPACTION_GUARD_CONFIG).toEqual({
 			enabled: true,
 			thresholdPct: 80,
 			hardCapRatio: 0.5,
 			protectTurns: 2,
 			toolResultChars: 300,
-			cooldownMs: 30_000,
 		});
 	});
 
@@ -55,7 +54,6 @@ describe("readCompactionGuardConfig", () => {
 		expect(config.enabled).toBe(true);
 		expect(config.hardCapRatio).toBe(0.5);
 		expect(config.protectTurns).toBe(2);
-		expect(config.cooldownMs).toBe(30_000);
 	});
 
 	it("只有显式 false 才关（逃生舱）", async () => {
@@ -74,7 +72,6 @@ describe("readCompactionGuardConfig", () => {
 					hardCapRatio: 2, // 越界（必须 ≤1）
 					protectTurns: -1, // 越界（必须 ≥0）
 					toolResultChars: 2.5, // 非整数
-					cooldownMs: "30000", // 类型错
 				},
 			}),
 		);
@@ -82,14 +79,13 @@ describe("readCompactionGuardConfig", () => {
 
 		await writeSettings(
 			JSON.stringify({
-				compactionGuard: { thresholdPct: 101, hardCapRatio: Number.NaN, protectTurns: 0, cooldownMs: 0 },
+				compactionGuard: { thresholdPct: 101, hardCapRatio: Number.NaN, protectTurns: 0 },
 			}),
 		);
 		const config = readCompactionGuardConfig(dir);
 		expect(config.thresholdPct).toBe(80); // 101 越界 → 默认
 		expect(config.hardCapRatio).toBe(0.5); // NaN → 默认
 		expect(config.protectTurns).toBe(0); // 合法边界值
-		expect(config.cooldownMs).toBe(0); // 合法边界值（0 = 不冷却）
 	});
 
 	it("JSONC 容错（注释 + 尾随逗号）", async () => {

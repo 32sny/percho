@@ -19,24 +19,6 @@ export {
 	sdkSerializer,
 } from "./extension";
 export {
-	applyOutcome,
-	backoffMultiplier,
-	type ContextUsageLike,
-	cooldownMsFor,
-	createGuardState,
-	decideTrigger,
-	type GuardState,
-	judgeOutcome,
-	MAX_INEFFECTIVE_STREAK,
-	MIN_EFFECTIVE_DROP_RATIO,
-	percentOf,
-	recordTrigger,
-	type TriggerDecision,
-	type TriggerInput,
-	type TriggerSkipReason,
-} from "./guard";
-export { type CompactionReasonEvent, GuardTriggerMarkers } from "./trigger-marker";
-export {
 	type CompactionBoundResult,
 	type CompactionBoundStats,
 	type CompactionGuardConfig,

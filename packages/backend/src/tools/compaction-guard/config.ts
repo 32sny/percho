@@ -82,7 +82,5 @@ export function readCompactionGuardConfig(agentDir: string): CompactionGuardConf
 		protectTurns: numIn(src.protectTurns, 0, Number.MAX_SAFE_INTEGER, DEFAULTS.protectTurns, true),
 		// 单条 toolResult 上限：≥1 整数
 		toolResultChars: numIn(src.toolResultChars, 1, Number.MAX_SAFE_INTEGER, DEFAULTS.toolResultChars, true),
-		// 冷却：≥0（0 = 不冷却）
-		cooldownMs: numIn(src.cooldownMs, 0, Number.MAX_SAFE_INTEGER, DEFAULTS.cooldownMs),
 	};
 }

@@ -21,8 +21,6 @@ export interface CompactionGuardConfig {
 	protectTurns: number;
 	/** 降级后单条 tool result 文本上限（字符），默认 300 */
 	toolResultChars: number;
-	/** 冷却（ms，自上次主动触发起算），默认 30000 */
-	cooldownMs: number;
 }
 
 /** 默认值 = 产品行为（改默认值算行为变更，要过 review；spec D7） */
@@ -32,7 +30,6 @@ export const DEFAULT_COMPACTION_GUARD_CONFIG: CompactionGuardConfig = {
 	hardCapRatio: 0.5,
 	protectTurns: 2,
 	toolResultChars: 300,
-	cooldownMs: 30_000,
 };
 
 // ---------- 可观测（trace_custom "compaction_guard" 行；spec D6） ----------
@@ -44,22 +41,10 @@ export type CompactionBoundMeasure = "cheap" | "exact";
 export type CompactionPercentBasis = "usage" | "estimate";
 
 /** 观测相位：触发判定 / 摘要输入有界化 / 压缩收尾与效果判定 / **被节流拦下（本可触发）** */
-export type CompactionGuardPhase = "trigger" | "bound" | "settled" | "skip";
+export type CompactionGuardPhase = "bound" | "settled";
 
-/** 压缩原因（SDK 字段直传）+ 自研触发（threshold-pct） */
-export type CompactionGuardReason = "threshold-pct" | "manual" | "threshold" | "overflow";
-
-/**
- * 触发判定不触发的原因（`guard.ts` 的 `TriggerSkipReason`）。
- * 其中只有 **cooldown / backoff** 会在 `percent` 已过线时产生一条 `skip` 观测（其余只走 debug 日志，避免刷日志）。
- */
-export type CompactionGuardSkipReason =
-	| "disabled"
-	| "no-usage"
-	| "no-window"
-	| "below-threshold"
-	| "cooldown"
-	| "backoff";
+/** 压缩原因（SDK 字段直传） */
+export type CompactionGuardReason = "manual" | "threshold" | "overflow";
 
 export type CompactionGuardOutcome =
 	| "ok"
@@ -74,8 +59,6 @@ export type CompactionGuardOutcome =
 export interface CompactionGuardObservation {
 	phase: CompactionGuardPhase;
 	reason?: CompactionGuardReason;
-	/** skip 相位：被拦下的原因（本可触发才算） */
-	skipReason?: CompactionGuardSkipReason;
 	/** 触发/收尾相位：占窗口百分比（tokens 未知时省略） */
 	percent?: number;
 	/** 触发/收尾相位：percent 来自真实 usage 还是尾部估算（spec D6） */
