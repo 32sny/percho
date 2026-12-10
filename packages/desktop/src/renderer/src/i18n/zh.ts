@@ -249,6 +249,7 @@ export const zh = {
 		pickHint: "从左侧选择一个频道查看留言。",
 		create: "新建频道",
 		createPlaceholder: "频道名（字母数字与 - _ .）",
+		createSubmit: "创建",
 		createFailed: "创建失败",
 		postPlaceholder: "发消息到这个频道（Enter 发送，Shift+Enter 换行）",
 		send: "发送",

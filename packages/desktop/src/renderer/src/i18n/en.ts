@@ -289,6 +289,7 @@ export const en: Messages = {
 		pickHint: "Pick a channel on the left to read its messages.",
 		create: "New channel",
 		createPlaceholder: "Channel name (letters, digits, - _ .)",
+		createSubmit: "Create",
 		createFailed: "Create failed",
 		postPlaceholder: "Message this channel (Enter to send, Shift+Enter for newline)",
 		send: "Send",

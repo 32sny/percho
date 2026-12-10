@@ -126,22 +126,31 @@ export function ChannelSection() {
 								})();
 							}}
 						>
-							<input
-								className="h-8 w-full rounded-md bg-hover px-2 text-ui-13 text-ink outline-none placeholder:text-ink-faint"
-								placeholder={t("channels.createPlaceholder")}
-								value={draft}
-								onChange={(event) => {
-									setDraft(event.target.value);
-									setError(null);
-								}}
-								onKeyDown={(event) => {
-									if (event.key === "Escape") {
-										setCreating(false);
-										setDraft("");
+							<div className="flex items-center gap-1">
+								<input
+									className="h-8 min-w-0 flex-1 rounded-md bg-hover px-2 text-ui-13 text-ink outline-none placeholder:text-ink-faint"
+									placeholder={t("channels.createPlaceholder")}
+									value={draft}
+									onChange={(event) => {
+										setDraft(event.target.value);
 										setError(null);
-									}
-								}}
-							/>
+									}}
+									onKeyDown={(event) => {
+										if (event.key === "Escape") {
+											setCreating(false);
+											setDraft("");
+											setError(null);
+										}
+									}}
+								/>
+								<button
+									type="submit"
+									className="h-8 shrink-0 rounded-md bg-ink px-2 text-ui-11 text-on-ink transition-opacity disabled:opacity-30"
+									disabled={!draft.trim()}
+								>
+									{t("channels.createSubmit")}
+								</button>
+							</div>
 							<ProjectPicker
 								value={targetCwd || groupCwd(groups)}
 								options={knownProjectCwds()}
