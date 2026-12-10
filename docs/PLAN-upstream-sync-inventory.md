@@ -6,7 +6,7 @@
 
 ## 0. SDK 迁移基线对齐（先行件）
 
-- **cac1fb9** `chore: upgrade Pi SDK to 1.7.0 (#201)` —— 上游 1.7.0 迁移。**状态：进行中**
+- **cac1fb9** `chore: upgrade Pi SDK to 1.7.0 (#201)` —— 上游 1.7.0 迁移。**状态：已落地**（本地 `d6367d1`，36 文件调和入库，810+/41-；补丁面对比见下）
   - 补丁面对比（实证）：
     - pi-agent-core：两边补丁几乎等价（同 4 文件/18 hunk，lease×45-46、abort×3）——收敛，基本无痛
     - pi-coding-agent：上游补丁**零 `_hostPause`、零 message-control**——host 暂停/恢复与消息控制层为 fork 独有，**合并时必须保留本方版本**
@@ -14,7 +14,7 @@
   - 上游新增资产：`sdk-upgrade-compat.test.ts`（141 行）、`sdk-model-diagnostics.test.ts`、model-diagnostics 设置链路、`pi-1.5.1-session.jsonl` fixture、MessageList/sessions store 改动
   - 冲突预判文件：`packages/backend/src/pi-backend.ts`、`execution-handlers.ts`、`runtime/release.ts`、`session/registry.ts`、`settings/settings.ts`、renderer `sessions.ts`、`MessageList.tsx`、三份 package.json、lockfile、两份 pi 补丁
 
-## 1. 修复簇（26+，多数低风险）
+## 1. 修复簇（表格列示 23 条，逐条可核验；同簇另有并入 §2/§4 的修复提交，不重复列示）
 
 | 提交 | 摘要 | 状态 |
 |---|---|---|
@@ -102,8 +102,9 @@
 |---|---|---|---|
 | 2026-12-08 | 清单建立 | —— | 146 提交归类完成；补丁收敛面确认 |
 | 2026-12-09 | m4 低风险批 | 落 5 / 弃 3 | 落：ee93957、75b2036、a97da74(f61775d)、6c0607f(fee39ee)、31516fb(239f2c1)；弃：526da85、b4bd233、96a6b58（fork 平行/已覆盖）；typecheck 三工作区零错 |
-| 2026-12-09 | 压缩三连 4cda980/1145c7a/6fb7fc9 | 立项移植（m7） | 请求时 host 策略属架构迁移非 cherry-pick；1145c7a 的 reducer 尾段最早 pending 认领修复独立摘出入库 214bc71 |
+| 2026-12-09 | 压缩三连 4cda980/1145c7a/6fb7fc9 | 立项移植（m7） | 请求时 host 策略属架构迁移非 cherry-pick；1145c7a 的 reducer 尾段最早 pending 认领修复独立摘出入库 214bc71。**2026-12-10 修正**：实测 fork 守卫三件（config.ts/extension.ts/index.ts）与上游 4cda980^ 逐字相同，「需替换 agent_settled 守卫」判断不成立；SDK 1.7.0 已具备 CompactionRequestPolicy/setCompactionPolicy/compactionPause/getFollowUpMessages，SDK 侧零成本；6fb7fc9 仅改 request-policy.ts 一行参数，必须排在 4cda980 之后。方案已落盘 docs/PLAN-m7-compaction-host-policy.md |
 | 2026-12-09 | m4 中面簇 | 落 2 / 弃 2 / 转§3 3 | 落：afcf429(03e0438)、78c02ed(a7939bb 结构调和嫁接)；弃：0b9c6dc（组件缺席）、a94df83（fork 平行覆盖）；转复核：92163a9、1781acc、0511afc；验证：typecheck 零错 + desktop 1726/1726 绿 |
-| 2026-12-09 | m4 修复簇收尾 cce3a4d/e118d4f | 落 1 / 弃 1，簇封版 | cce3a4d 嫁接入库 e86ff95（伴生：LoginService.dispose 补齐 75b2036 测试契约；replay/subagent-background 两测试断言适配 fork entryId 不配对设计与 78c02ed 空回复载体语义）；验证：typecheck 三工作区零错 + backend 1274/1274 绿；e118d4f 弃：载体三面缺席。26 条修复簇全部裁决完毕 |
+| 2026-12-09 | m4 修复簇收尾 cce3a4d/e118d4f | 落 1 / 弃 1，簇封版 | cce3a4d 嫁接入库 e86ff95（伴生：LoginService.dispose 补齐 75b2036 测试契约；replay/subagent-background 两测试断言适配 fork entryId 不配对设计与 78c02ed 空回复载体语义）；验证：typecheck 三工作区零错 + backend 1274/1274 绿；e118d4f 弃：载体三面缺席。§1 修复簇表格 23 条全部裁决完毕（口径修正：旧记“26 条”为初筛估数，上游 fix 类实为 60 条，其中多数已并入 §2/§4 或已在本地历史） |
 | 2026-12-09 | m5 首评三小 | 落 1 / 弃 2 | 落：749b216(7cbbfbf 嫁接 2 行；typecheck 三工作区零错)；弃：6936b42（environment-ui-state/SSH 谱系缺席，31 文件 +1382）、64c6310（execution-handlers+remote-runtime 双面缺席，1992 行） |
+| 2026-12-09 | §0 SDK 1.7.0 基线对齐 | 已落地 | 上游 `cac1fb9` 调和入库本地 `d6367d1`（36 文件 / 810+ / 41-）：含 `sdk-upgrade-compat.test.ts`、`sdk-model-diagnostics.test.ts`、model-diagnostics 设置链路、`pi-1.5.1-session.jsonl` fixture、MessageList/sessions store 改动；补丁 fork 独有面（host 暂停恢复 + message-control）保留本方版本。验证：`npm run typecheck` 三工作区零错、`npx patch-package` 三份补丁全 ✔、冲突标记零残留、工作区干净（2026-12-09 实跑）。**全量测试已实跑（2026-12-10）：backend 124 文件/1290 passed、desktop 140 文件/1742 passed、shared 5 文件/37 passed，全部 `EXIT=0`** |
 | 2026-12-09 | m5 ab181ba ask_user | 选择性嫁接落地 | 三层落地：shared 契约+回执投影、backend 工具+宿主 questions 分支+子代理排除、renderer 提问卡片+MetaGroup 回执+工具摘要+i18n；剥离遥测(stats.percho.org/hb)与交互重载恢复；宿主非法应答对齐上游语义（抛错且保持 pending）；契约守卫三方对齐（UIToolCall.askUser 同步 SPEC.md/percho-ui.d.ts），displayName 运行时集补 ask_user。验证：typecheck 三包零错；新增测试 32/32 过（backend 16 + renderer 16）；shared 37/37、契约守卫 5/5；两包全量套件疑犯 6 例孤立串行全过（并行跑超时抖动定案） |
