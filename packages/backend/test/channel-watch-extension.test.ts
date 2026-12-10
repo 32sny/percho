@@ -52,11 +52,11 @@ function makeFakePi() {
 	};
 }
 
-function makeFakeCtx(entries: unknown[] = [], trusted = true) {
+function makeFakeCtx(entries: unknown[] = [], trusted = true, sessionId = "s-test") {
 	return {
 		sessionManager: {
 			getSessionFile: () => "/tmp/s.jsonl",
-			getSessionId: () => "s-test",
+			getSessionId: () => sessionId,
 			getEntries: () => entries,
 		},
 		isProjectTrusted: () => trusted,
@@ -84,6 +84,7 @@ function sleep(ms: number): Promise<void> {
 
 async function wire(opts: {
 	cwd: string;
+	sessionId?: string;
 	trusted?: boolean;
 	entries?: unknown[];
 	enabled?: boolean;
@@ -108,7 +109,7 @@ async function wire(opts: {
 		onSessionCleanup: opts.onSessionCleanup,
 	});
 	(ext as { factory: (pi: unknown) => void }).factory(pi);
-	const ctx = makeFakeCtx(opts.entries ?? [], opts.trusted ?? true);
+	const ctx = makeFakeCtx(opts.entries ?? [], opts.trusted ?? true, opts.sessionId);
 	await pi.emit({ type: "session_start" }, ctx);
 	return { pi };
 }
@@ -292,6 +293,43 @@ describe("extension 全链路", () => {
 		await appendFile(mf, "## 2026-08-25 10:01 · abc\n\nsecond\n\n---\n");
 		await sleep(3900);
 		expect(pi.wakes).toHaveLength(2);
+	}, 60_000);
+
+	it("群聊：两个会话订阅同一频道，A 发帖只唤醒 B（发帖方不自我唤醒）", async () => {
+		const cwd = join(testRoot, "group-chat");
+		const a = (await wire({ cwd, sessionId: "aaaaaaaa-1" })).pi;
+		const b = (await wire({ cwd, sessionId: "bbbbbbbb-2" })).pi;
+		await subscribe(a, "room");
+		await subscribe(b, "room");
+		// 等两个 watcher 就绪并完成基线读取，避免把订阅瞬间的抖动算成唤醒
+		await sleep(3900);
+		expect(a.wakes).toHaveLength(0);
+		expect(b.wakes).toHaveLength(0);
+
+		await post(a, "room", "大家好，我是 A");
+
+		await sleep(3900);
+		// 群聊成立的条件：另一个订阅者被唤醒去查收，发帖方不自唤醒（否则会无限互触发）
+		expect(b.wakes).toHaveLength(1);
+		expect(b.wakes[0]).toContain("channel:room");
+		expect(a.wakes).toHaveLength(0);
+	}, 90_000);
+
+	it("群聊：多会话共用一个 MESSAGES.md，各自帖子带自己的作者标记", async () => {
+		const cwd = join(testRoot, "group-chat-authors");
+		const a = (await wire({ cwd, sessionId: "aaaaaaaa-1" })).pi;
+		const b = (await wire({ cwd, sessionId: "bbbbbbbb-2" })).pi;
+		await subscribe(a, "room");
+		await subscribe(b, "room");
+
+		await post(a, "room", "A 的发言");
+		await post(b, "room", "B 的发言");
+
+		const markdown = await readFile(messagesFile(cwd, "room"), "utf8");
+		expect(markdown).toContain("· aaaaaaaa");
+		expect(markdown).toContain("· bbbbbbbb");
+		expect(markdown).toContain("A 的发言");
+		expect(markdown).toContain("B 的发言");
 	}, 60_000);
 
 	it("自写抑制：本会话 write MESSAGES.md 目标在窗口内不唤醒", async () => {

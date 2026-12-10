@@ -145,6 +145,10 @@ CDP 驱动真实 Electron。**11/11 通过**：
 | 删除项 `danger` + `separatorBefore` | 危险操作必须视觉区隔 |
 | 三个回调互不串线 | 防止以后调换顺序时接错动作 |
 
+**群聊（多会话同频道）已由 `channel-watch-extension.test.ts` 锁住**：
+① 两个会话订阅同一 topic，A 发帖只唤醒 B、A 不自唤醒（否则会无限互触发）；
+② 多会话共用一个 `MESSAGES.md` 时，各自帖子带自己的作者标记（`· aaaaaaaa` / `· bbbbbbbb`）。
+
 **未覆盖**：JSX 接线（如 `onContextMenu` 是否挂上）由端到端实测兜底——项目没有 DOM 测试运行器，
 `@vitest-environment happy-dom` 虽已装但全仓无人使用，不宜为此单开一套环境。
 
