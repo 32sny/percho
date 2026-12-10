@@ -36,6 +36,7 @@ export {
 } from "./subscriptions";
 export { makeChannelTools } from "./tools";
 export {
+	createChannel,
 	isSafeTopic,
 	listChannels,
 	parseMessages,

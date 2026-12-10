@@ -185,6 +185,7 @@ import { slashCommandsForLoader, slashCommandsForSession } from "./slash-command
 import { makeAskUserTool } from "./tools/ask-user";
 import {
 	appendPost,
+	createChannel,
 	isSafeTopic,
 	listChannels,
 	makeChannelWatchExtension,
@@ -2700,6 +2701,11 @@ export class PiBackend {
 
 	getChannelMessages(cwd: string, topic: string): Promise<ChannelMessage[]> {
 		return readChannelMessages(cwd, topic);
+	}
+
+	/** 新建频道（侧栏「+ 新建频道」）：校验名字 → mkdir → 落空 MESSAGES.md，幂等 */
+	createChannel(cwd: string, topic: string): Promise<{ ok: boolean; error?: string }> {
+		return createChannel(cwd, topic);
 	}
 
 	/** 人类发帖：写入 MESSAGES.md，作者标 human。

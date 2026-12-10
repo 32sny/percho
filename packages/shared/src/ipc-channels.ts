@@ -381,6 +381,8 @@ export const SETTINGS_CHANNELS = {
 	listChannels: ch("channel:list")<{ cwd: string; subscribedTopics: string[] }, ChannelSummary[]>(),
 	/** 跨项目聚合：一次拉多个项目下的频道，按项目分组返回 */
 	listAllChannels: ch("channel:listAll")<{ cwds: string[] }, ChannelProjectGroup[]>(),
+	/** 新建频道：校验名字后建目录与空 MESSAGES.md（幂等） */
+	createChannel: ch("channel:create")<{ cwd: string; topic: string }, { ok: boolean; error?: string }>(),
 	/** 人类发帖：写入 MESSAGES.md（作者标 human），订阅方由 watcher 自然唤醒 */
 	postChannelMessage: ch("channel:post")<{ cwd: string; topic: string; message: string }, void>(),
 	getChannelMessages: ch("channel:messages")<{ cwd: string; topic: string }, ChannelMessage[]>(),

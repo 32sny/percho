@@ -6,10 +6,10 @@
  *
  * 纯 fs + 纯函数，无 SDK 依赖，可单测。
  */
-import { readdir, readFile } from "node:fs/promises";
+import { access, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { ChannelMessage, ChannelSummary } from "@percho/shared";
-import { channelRoot } from "./init";
+import { channelRoot, topicDir, validateTopic } from "./init";
 import { MESSAGES_FILE } from "./post";
 
 /** 标题行前缀：`## ...`；内容由 `parseHeader` 兼容新旧两种写法 */
@@ -134,5 +134,32 @@ export async function readChannelMessages(cwd: string, topic: string): Promise<C
 		return parseMessages(topic, markdown);
 	} catch {
 		return [];
+	}
+}
+
+/**
+ * 新建频道：校验名字 → `mkdir -p` → 落一个空 MESSAGES.md。
+ *
+ * 为什么必须创建 MESSAGES.md：`listChannels` 以它作为「这是频道」的判据（只有 spec/plan 的目录不算）。
+ * 已存在时不动任何内容，直接返回成功（幂等）。
+ */
+export async function createChannel(cwd: string, topic: string): Promise<{ ok: boolean; error?: string }> {
+	const invalid = validateTopic(topic.trim());
+	if (invalid) return { ok: false, error: invalid };
+	const name = topic.trim();
+	const dir = topicDir(cwd, name);
+	const file = join(dir, MESSAGES_FILE);
+	try {
+		await mkdir(dir, { recursive: true });
+		// 'wx' = 仅当文件不存在时创建：已存在就跳过，绝不截断已有消息
+		try {
+			await writeFile(file, "", { encoding: "utf8", flag: "wx" });
+		} catch (error) {
+			if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+		}
+		await access(file);
+		return { ok: true };
+	} catch (error) {
+		return { ok: false, error: error instanceof Error ? error.message : String(error) };
 	}
 }

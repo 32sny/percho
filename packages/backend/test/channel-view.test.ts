@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
+	createChannel,
 	isSafeTopic,
 	listChannels,
 	parseMessages,
@@ -126,5 +127,42 @@ describe("listChannels / readChannelMessages", () => {
 		expect((await readChannelMessages(cwd, "alpha")).map((m) => m.body)).toEqual(["内容"]);
 		expect(await readChannelMessages(cwd, "../etc")).toEqual([]);
 		expect(await readChannelMessages(cwd, "missing")).toEqual([]);
+	});
+});
+
+describe("createChannel", () => {
+	it("建出可被列出的空频道（0 条、无最后时间）", async () => {
+		const cwd = makeCwd();
+		const result = await createChannel(cwd, "new-topic");
+		expect(result.ok).toBe(true);
+
+		const list = await listChannels(cwd, []);
+		expect(list).toHaveLength(1);
+		expect(list[0]).toMatchObject({ topic: "new-topic", messageCount: 0, lastAt: null, closed: false });
+	});
+
+	it("已存在时不截断已有消息（幂等）", async () => {
+		const cwd = makeCwd();
+		writeMessages(cwd, "existing", ENTRY("2026-12-17 10:00", "aaaa1111", "旧内容"));
+
+		const result = await createChannel(cwd, "existing");
+		expect(result.ok).toBe(true);
+		expect((await readChannelMessages(cwd, "existing")).map((m) => m.body)).toEqual(["旧内容"]);
+	});
+
+	it("非法名字被拒，且不建目录", async () => {
+		const cwd = makeCwd();
+		for (const bad of ["", ".", "..", "a/b", "-lead", "含中文"]) {
+			const result = await createChannel(cwd, bad);
+			expect(result.ok).toBe(false);
+			expect(result.error).toBeTruthy();
+		}
+		expect(await listChannels(cwd, [])).toEqual([]);
+	});
+
+	it("名字两端空白被裁剪", async () => {
+		const cwd = makeCwd();
+		expect((await createChannel(cwd, "  padded  ")).ok).toBe(true);
+		expect((await listChannels(cwd, []))[0]?.topic).toBe("padded");
 	});
 });

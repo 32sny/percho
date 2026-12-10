@@ -1,8 +1,10 @@
 import type { ChannelProjectGroup, ChannelSummary } from "@percho/shared";
 import { useState } from "react";
+import { getPi } from "../../api";
 import { useT } from "../../i18n";
 import { hasMoreSessions, visibleSessions } from "../../lib/sidebar-visible-count";
 import { type ChannelFilter, useChannelViewStore } from "../../stores/channel-view";
+import { useProjectsStore } from "../../stores/projects";
 import { ChannelBell } from "../channels/ChannelBell";
 
 /**
@@ -21,10 +23,15 @@ export function ChannelSection() {
 	const filter = useChannelViewStore((s) => s.filter);
 	const active = useChannelViewStore((s) => s.active);
 	const openTopic = useChannelViewStore((s) => s.openTopic);
+	const refresh = useChannelViewStore((s) => s.refresh);
 
 	const [expanded, setExpanded] = useState(true);
 	// 「显示更多」点击次数：与项目分组同一套纯函数（6 + 16 × n），只活在内存里
 	const [moreClicks, setMoreClicks] = useState(0);
+	// 新建频道：就地输入行（不弹窗），创建后自动选中并切到频道视图
+	const [creating, setCreating] = useState(false);
+	const [draft, setDraft] = useState("");
+	const [error, setError] = useState<string | null>(null);
 	const total = groups.reduce((sum, group) => sum + group.channels.length, 0);
 	const inChannels = view === "channels";
 	// 扁平化（跨项目连续排列）后再分页：与项目分组同一套 6 + 16 × n 规则
@@ -34,26 +41,94 @@ export function ChannelSection() {
 
 	return (
 		<section className="mb-1 flex flex-col">
-			<button
-				type="button"
-				className={`flex h-9 w-full items-center gap-2 rounded-lg px-2 text-ui-14 font-medium transition-colors hover:bg-hover ${
-					inChannels ? "text-ink" : "text-ink-2 hover:text-ink"
-				}`}
-				onClick={() => {
-					if (!inChannels) setView("channels");
-					setExpanded((prev) => (inChannels ? !prev : true));
-				}}
-				aria-expanded={expanded}
-			>
-				<span className="grid h-4 w-4 shrink-0 place-items-center text-ink-faint" aria-hidden="true">
-					<ChannelBell />
-				</span>
-				<span className="min-w-0 flex-1 truncate text-left">{t("channels.title")}</span>
-				{total > 0 && <span className="shrink-0 text-ui-11 text-ink-faint">{total}</span>}
-			</button>
+			<div className="group/nav flex h-9 items-center rounded-lg transition-colors hover:bg-hover">
+				<button
+					type="button"
+					className={`flex h-9 min-w-0 flex-1 items-center gap-2 rounded-lg px-2 text-ui-14 font-medium transition-colors ${
+						inChannels ? "text-ink" : "text-ink-2 hover:text-ink"
+					}`}
+					onClick={() => {
+						if (!inChannels) setView("channels");
+						setExpanded((prev) => (inChannels ? !prev : true));
+					}}
+					aria-expanded={expanded}
+				>
+					<span className="grid h-4 w-4 shrink-0 place-items-center text-ink-faint" aria-hidden="true">
+						<ChannelBell />
+					</span>
+					<span className="min-w-0 flex-1 truncate text-left">{t("channels.title")}</span>
+					{total > 0 && <span className="shrink-0 text-ui-11 text-ink-faint">{total}</span>}
+				</button>
+				<button
+					type="button"
+					className="mr-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-ink-faint opacity-0 transition-opacity group-hover/nav:opacity-100 hover:bg-hover hover:text-ink-2 focus-visible:opacity-100"
+					onClick={() => {
+						if (!inChannels) setView("channels");
+						setExpanded(true);
+						setCreating(true);
+						setDraft("");
+						setError(null);
+					}}
+					aria-label={t("channels.create")}
+					title={t("channels.create")}
+				>
+					<svg
+						width="14"
+						height="14"
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						strokeWidth="2"
+						strokeLinecap="round"
+						aria-hidden="true"
+					>
+						<path d="M12 5v14M5 12h14" />
+					</svg>
+				</button>
+			</div>
 
 			{inChannels && expanded && (
 				<div className="flex flex-col gap-1 pt-1 pl-1">
+					{creating && (
+						<form
+							className="flex flex-col gap-1 px-1"
+							onSubmit={(event) => {
+								event.preventDefault();
+								const topic = draft.trim();
+								if (!topic) return;
+								void (async () => {
+									const result = await getPi().createChannel({ cwd: groupCwd(groups), topic });
+									if (!result.ok) {
+										setError(result.error ?? t("channels.createFailed"));
+										return;
+									}
+									setCreating(false);
+									setDraft("");
+									setError(null);
+									await refresh();
+									await openTopic(groupCwd(groups), topic);
+								})();
+							}}
+						>
+							<input
+								className="h-8 w-full rounded-md bg-hover px-2 text-ui-13 text-ink outline-none placeholder:text-ink-faint"
+								placeholder={t("channels.createPlaceholder")}
+								value={draft}
+								onChange={(event) => {
+									setDraft(event.target.value);
+									setError(null);
+								}}
+								onKeyDown={(event) => {
+									if (event.key === "Escape") {
+										setCreating(false);
+										setDraft("");
+										setError(null);
+									}
+								}}
+							/>
+							{error && <span className="px-1 text-ui-11 text-err">{error}</span>}
+						</form>
+					)}
 					<ChannelFilterTabs onChange={() => setMoreClicks(0)} />
 					{all.length === 0 ? (
 						<p className="px-2 py-2 text-ui-11 text-ink-faint">{t(`channels.empty_${filter}`)}</p>
@@ -101,6 +176,11 @@ export function ChannelSection() {
 			)}
 		</section>
 	);
+}
+
+/** 新频道建在哪个项目下：沿用当前所选项目；没有项目时退回第一个有频道的项目 */
+function groupCwd(groups: ChannelProjectGroup[]): string {
+	return useProjectsStore.getState().selectedCwd ?? groups[0]?.cwd ?? "";
 }
 
 /** 三档：频道（进行中）/ 已归档 / 全部 */
