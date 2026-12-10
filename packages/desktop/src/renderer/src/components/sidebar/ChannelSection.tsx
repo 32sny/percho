@@ -158,6 +158,19 @@ export function ChannelSection() {
 										isActive ? "bg-hover" : ""
 									}`}
 									onClick={() => void openTopic(entry.cwd, entry.channel.topic)}
+									onContextMenu={(event) => {
+										event.preventDefault();
+										const rect = event.currentTarget.getBoundingClientRect();
+										setMenu({
+											entry,
+											anchor: {
+												left: rect.left,
+												top: rect.top,
+												width: rect.width,
+												height: rect.height,
+											},
+										});
+									}}
 								>
 									<div className="flex items-center gap-2 text-ui-13 text-ink-2">
 										<ChannelBell />

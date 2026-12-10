@@ -262,6 +262,9 @@ export const en: Messages = {
 		noMessages: "No messages in this channel yet.",
 		subtitle: "Project · {project} · {count} subscribed sessions",
 		createTarget: "Creating in: {project}",
+		copySubscribeHint: "Copy subscribe command",
+		subscribeCommand: "Subscribe to channel {topic} and check its new messages.",
+		copied: "Copied",
 		noSubscribers:
 			"No session has subscribed to this channel yet, so messages here will not trigger any reply. Ask the AI in a chat to subscribe.",
 		deleteChannel: "Delete channel",

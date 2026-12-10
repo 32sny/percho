@@ -86,9 +86,10 @@ export function ChannelPane() {
 						className="min-h-0 flex-1 overflow-y-auto px-6 pb-6 thin-scrollbar"
 					>
 						{activeSubscribers === 0 && (
-							<p className="mt-2 rounded-lg bg-hover px-3 py-2 text-ui-11 leading-relaxed text-ink-dim">
-								{t("channels.noSubscribers")}
-							</p>
+							<div className="mt-2 flex flex-col gap-1.5 rounded-lg bg-hover px-3 py-2">
+								<p className="text-ui-11 leading-relaxed text-ink-dim">{t("channels.noSubscribers")}</p>
+								<CopySubscribeButton topic={active.topic} />
+							</div>
 						)}
 						<ChannelMessages messages={messages} environment={active.cwd} />
 					</div>
@@ -176,6 +177,29 @@ function ChannelMessages({
 				),
 			)}
 		</div>
+	);
+}
+
+/**
+ * 「复制订阅指令」：无订阅者时给可复制的指令，贴到任意聊天里让 AI 订阅该频道。
+ * 比让用户自己回忆工具名更省事——订阅是 AI 动作，用户侧唯一能做的就是「说一句」。
+ */
+function CopySubscribeButton({ topic }: { topic: string }) {
+	const t = useT();
+	const [copied, setCopied] = useState(false);
+	return (
+		<button
+			type="button"
+			className="self-start rounded-md bg-surface px-2 py-1 text-ui-11 text-ink-2 shadow-soft transition-colors hover:bg-hover hover:text-ink"
+			onClick={() => {
+				void navigator.clipboard.writeText(t("channels.subscribeCommand", { topic })).then(() => {
+					setCopied(true);
+					window.setTimeout(() => setCopied(false), 1500);
+				});
+			}}
+		>
+			{copied ? t("channels.copied") : t("channels.copySubscribeHint")}
+		</button>
 	);
 }
 
