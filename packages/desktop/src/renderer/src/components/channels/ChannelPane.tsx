@@ -18,7 +18,14 @@ export function ChannelPane() {
 	const t = useT();
 	const active = useChannelViewStore((s) => s.active);
 	const messages = useChannelViewStore((s) => s.messages);
+	const groups = useChannelViewStore((s) => s.groups);
 	const setView = useChannelViewStore((s) => s.setView);
+
+	// 当前频道的元信息（关闭态与订阅数）：0 订阅 = 留言不会触发任何回复，必须在界面上说清楚
+	const activeMeta = active
+		? groups.find((group) => group.cwd === active.cwd)?.channels.find((c) => c.topic === active.topic)
+		: undefined;
+	const activeSubscribers = activeMeta?.subscribers ?? 0;
 
 	// 回到底部：离底超过一屏的 1/3 才浮出按钮，避免短内容时抖
 	const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -63,10 +70,14 @@ export function ChannelPane() {
 						</button>
 						<div className="mt-2 flex items-baseline gap-2">
 							<h1 className="min-w-0 truncate text-ui-15 font-semibold text-ink">#{active.topic}</h1>
-							<ChannelClosedBadge cwd={active.cwd} topic={active.topic} />
+							{closed && (
+								<span className="shrink-0 rounded-md bg-hover px-1.5 py-0.5 text-ui-11 text-ink-faint">
+									{t("channels.closed")}
+								</span>
+							)}
 						</div>
 						<p className="mt-0.5 text-ui-11 text-ink-faint">
-							{t("channels.subtitle", { project: active.projectName, count: messages?.length ?? 0 })}
+							{t("channels.subtitle", { project: active.projectName, count: activeSubscribers })}
 						</p>
 					</header>
 					<div
@@ -74,6 +85,11 @@ export function ChannelPane() {
 						onScroll={syncBottom}
 						className="min-h-0 flex-1 overflow-y-auto px-6 pb-6 thin-scrollbar"
 					>
+						{activeSubscribers === 0 && (
+							<p className="mt-2 rounded-lg bg-hover px-3 py-2 text-ui-11 leading-relaxed text-ink-dim">
+								{t("channels.noSubscribers")}
+							</p>
+						)}
 						<ChannelMessages messages={messages} environment={active.cwd} />
 					</div>
 					{showJump && (
@@ -106,20 +122,6 @@ export function ChannelPane() {
 				<p className="px-6 py-6 text-ui-13 text-ink-faint">{t("channels.pickHint")}</p>
 			)}
 		</div>
-	);
-}
-
-function ChannelClosedBadge({ cwd, topic }: { cwd: string; topic: string }) {
-	const t = useT();
-	const groups = useChannelViewStore((s) => s.groups);
-	const closed =
-		groups.find((group) => group.cwd === cwd)?.channels.find((channel) => channel.topic === topic)?.closed ??
-		false;
-	if (!closed) return null;
-	return (
-		<span className="shrink-0 rounded-md bg-hover px-1.5 py-0.5 text-ui-11 text-ink-faint">
-			{t("channels.closed")}
-		</span>
 	);
 }
 

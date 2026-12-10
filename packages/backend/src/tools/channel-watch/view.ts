@@ -6,7 +6,7 @@
  *
  * 纯 fs + 纯函数，无 SDK 依赖，可单测。
  */
-import { access, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { access, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { ChannelMessage, ChannelSummary } from "@percho/shared";
 import { channelRoot, topicDir, validateTopic } from "./init";
@@ -91,7 +91,7 @@ function previewOf(body: string): string {
 /** 列出频道目录下的所有频道（无 MESSAGES.md 的子目录跳过） */
 export async function listChannels(
 	cwd: string,
-	subscribedTopics: readonly string[],
+	subscribersByTopic: ReadonlyMap<string, number>,
 ): Promise<ChannelSummary[]> {
 	const root = channelRoot(cwd);
 	let topics: string[];
@@ -101,7 +101,6 @@ export async function listChannels(
 		// 频道根不存在 = 该项目还没用过频道
 		return [];
 	}
-	const subscribed = new Set(subscribedTopics);
 	const out: ChannelSummary[] = [];
 	for (const topic of topics.sort((a, b) => a.localeCompare(b))) {
 		if (!isSafeTopic(topic)) continue;
@@ -120,7 +119,7 @@ export async function listChannels(
 			lastAt: last?.at ?? null,
 			lastPreview: last ? previewOf(last.body) : null,
 			closed: last?.closed ?? false,
-			subscribed: subscribed.has(topic),
+			subscribers: subscribersByTopic.get(topic) ?? 0,
 		});
 	}
 	return out;
@@ -158,6 +157,21 @@ export async function createChannel(cwd: string, topic: string): Promise<{ ok: b
 			if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
 		}
 		await access(file);
+		return { ok: true };
+	} catch (error) {
+		return { ok: false, error: error instanceof Error ? error.message : String(error) };
+	}
+}
+
+/**
+ * 删除频道：整目录连 `MESSAGES.md` 一起删掉（不可恢复，调用方必须先确认）。
+ * topic 名同样先过 `validateTopic`，避免 `../` 之类把删除范围带出频道根。
+ */
+export async function deleteChannel(cwd: string, topic: string): Promise<{ ok: boolean; error?: string }> {
+	const invalid = validateTopic(topic.trim());
+	if (invalid) return { ok: false, error: invalid };
+	try {
+		await rm(topicDir(cwd, topic.trim()), { recursive: true, force: true });
 		return { ok: true };
 	} catch (error) {
 		return { ok: false, error: error instanceof Error ? error.message : String(error) };

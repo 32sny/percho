@@ -378,11 +378,13 @@ export const SETTINGS_CHANNELS = {
 	getChannelWatchConfig: ch("channelWatch:getConfig")<void, ChannelWatchConfigInfo>(),
 	setChannelWatchEnabled: ch("channelWatch:setEnabled")<{ enabled: boolean }, void>(),
 	/** 频道只读视图（一期）：列表与单个频道的消息，不改任何频道状态 */
-	listChannels: ch("channel:list")<{ cwd: string; subscribedTopics: string[] }, ChannelSummary[]>(),
+	listChannels: ch("channel:list")<{ cwd: string }, ChannelSummary[]>(),
 	/** 跨项目聚合：一次拉多个项目下的频道，按项目分组返回 */
 	listAllChannels: ch("channel:listAll")<{ cwds: string[] }, ChannelProjectGroup[]>(),
 	/** 新建频道：校验名字后建目录与空 MESSAGES.md（幂等） */
 	createChannel: ch("channel:create")<{ cwd: string; topic: string }, { ok: boolean; error?: string }>(),
+	/** 删除频道（删整个目录，不可恢复；renderer 必须先确认） */
+	deleteChannel: ch("channel:delete")<{ cwd: string; topic: string }, { ok: boolean; error?: string }>(),
 	/** 人类发帖：写入 MESSAGES.md（作者标 human），订阅方由 watcher 自然唤醒 */
 	postChannelMessage: ch("channel:post")<{ cwd: string; topic: string; message: string }, void>(),
 	getChannelMessages: ch("channel:messages")<{ cwd: string; topic: string }, ChannelMessage[]>(),

@@ -21,8 +21,8 @@ export interface ChannelSummary {
 	lastPreview: string | null;
 	/** 频道是否已关闭（最后一条消息带 CLOSED 标记） */
 	closed: boolean;
-	/** 当前会话是否订阅了该频道（由 renderer 传入的订阅列表决定） */
-	subscribed: boolean;
+	/** 当前有多少个活跃会话订阅了该频道（按 topic 名统计；0 = 留言不会触发任何回复） */
+	subscribers: number;
 }
 
 /** 按项目分组的频道（跨项目聚合视图：频道按项目隔离，需要标出所属项目） */

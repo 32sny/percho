@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
 	createChannel,
+	deleteChannel,
 	isSafeTopic,
 	listChannels,
 	parseMessages,
@@ -100,25 +101,25 @@ describe("listChannels / readChannelMessages", () => {
 		writeMessages(cwd, "alpha", ENTRY("2026-12-17 10:00", "aaaa1111", "旧消息"));
 		writeMessages(cwd, "beta", ENTRY("2026-12-17 11:00", "bbbb2222", "新消息", true));
 
-		const list = await listChannels(cwd, ["beta"]);
+		const list = await listChannels(cwd, new Map([["beta", 2]]));
 		expect(list.map((c) => c.topic)).toEqual(["alpha", "beta"]);
 		expect(list[0]).toMatchObject({
 			messageCount: 1,
 			lastAt: "2026-12-17 10:00",
 			closed: false,
-			subscribed: false,
+			subscribers: 0,
 		});
-		expect(list[1]).toMatchObject({ lastPreview: "新消息", closed: true, subscribed: true });
+		expect(list[1]).toMatchObject({ lastPreview: "新消息", closed: true, subscribers: 2 });
 	});
 
 	it("没有 MESSAGES.md 的子目录不算频道", async () => {
 		const cwd = makeCwd();
 		mkdirSync(join(cwd, ".local", "agent-work", "channel", "only-spec"), { recursive: true });
-		expect(await listChannels(cwd, [])).toEqual([]);
+		expect(await listChannels(cwd, new Map())).toEqual([]);
 	});
 
 	it("频道根不存在时返回空列表而不是抛错", async () => {
-		expect(await listChannels(makeCwd(), [])).toEqual([]);
+		expect(await listChannels(makeCwd(), new Map())).toEqual([]);
 	});
 
 	it("读消息：正常返回，topic 穿越或不存在时返回空", async () => {
@@ -136,7 +137,7 @@ describe("createChannel", () => {
 		const result = await createChannel(cwd, "new-topic");
 		expect(result.ok).toBe(true);
 
-		const list = await listChannels(cwd, []);
+		const list = await listChannels(cwd, new Map());
 		expect(list).toHaveLength(1);
 		expect(list[0]).toMatchObject({ topic: "new-topic", messageCount: 0, lastAt: null, closed: false });
 	});
@@ -157,12 +158,39 @@ describe("createChannel", () => {
 			expect(result.ok).toBe(false);
 			expect(result.error).toBeTruthy();
 		}
-		expect(await listChannels(cwd, [])).toEqual([]);
+		expect(await listChannels(cwd, new Map())).toEqual([]);
 	});
 
 	it("名字两端空白被裁剪", async () => {
 		const cwd = makeCwd();
 		expect((await createChannel(cwd, "  padded  ")).ok).toBe(true);
-		expect((await listChannels(cwd, []))[0]?.topic).toBe("padded");
+		expect((await listChannels(cwd, new Map()))[0]?.topic).toBe("padded");
+	});
+});
+
+describe("deleteChannel", () => {
+	it("删掉频道目录，列表里不再出现", async () => {
+		const cwd = makeCwd();
+		writeMessages(cwd, "gone", ENTRY("2026-12-17 10:00", "aaaa1111", "内容"));
+		expect(await listChannels(cwd, new Map())).toHaveLength(1);
+
+		expect((await deleteChannel(cwd, "gone")).ok).toBe(true);
+		expect(await listChannels(cwd, new Map())).toEqual([]);
+		expect(await readChannelMessages(cwd, "gone")).toEqual([]);
+	});
+
+	it("非法名字被拒，且不误删频道根", async () => {
+		const cwd = makeCwd();
+		writeMessages(cwd, "keep", ENTRY("2026-12-17 10:00", "aaaa1111", "保留"));
+
+		for (const bad of ["", "..", "a/b"]) {
+			expect((await deleteChannel(cwd, bad)).ok).toBe(false);
+		}
+		expect(await listChannels(cwd, new Map())).toHaveLength(1);
+	});
+
+	it("删不存在的频道不报错（幂等）", async () => {
+		const cwd = makeCwd();
+		expect((await deleteChannel(cwd, "missing")).ok).toBe(true);
 	});
 });

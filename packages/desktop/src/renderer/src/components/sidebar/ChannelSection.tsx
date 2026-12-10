@@ -5,7 +5,11 @@ import { useT } from "../../i18n";
 import { hasMoreSessions, visibleSessions } from "../../lib/sidebar-visible-count";
 import { type ChannelFilter, useChannelViewStore } from "../../stores/channel-view";
 import { useProjectsStore } from "../../stores/projects";
+import { pushToast } from "../../stores/toasts";
 import { ChannelBell } from "../channels/ChannelBell";
+import { ConfirmDialog } from "../ui/ConfirmDialog";
+import { ContextMenu } from "../ui/ContextMenu";
+import type { MenuAnchor } from "../ui/place-menu";
 
 /**
  * 左栏「协作频道」：导航行 + 展开后的「三档过滤 + 频道列表」。
@@ -32,6 +36,9 @@ export function ChannelSection() {
 	const [creating, setCreating] = useState(false);
 	const [draft, setDraft] = useState("");
 	const [error, setError] = useState<string | null>(null);
+	// 频道右键菜单：只做删除与复制路径（重命名涉及改目录名与订阅名对齐，暂不做）
+	const [menu, setMenu] = useState<{ entry: ChannelEntry; anchor: MenuAnchor } | null>(null);
+	const [deleting, setDeleting] = useState<ChannelEntry | null>(null);
 	const total = groups.reduce((sum, group) => sum + group.channels.length, 0);
 	const inChannels = view === "channels";
 	// 扁平化（跨项目连续排列）后再分页：与项目分组同一套 6 + 16 × n 规则
@@ -126,6 +133,14 @@ export function ChannelSection() {
 									}
 								}}
 							/>
+							{(() => {
+								const target = groupCwd(groups);
+								return target ? (
+									<span className="px-1 text-ui-11 text-ink-faint">
+										{t("channels.createTarget", { project: projectNameOf(target) })}
+									</span>
+								) : null;
+							})()}
 							{error && <span className="px-1 text-ui-11 text-err">{error}</span>}
 						</form>
 					)}
@@ -156,7 +171,7 @@ export function ChannelSection() {
 									<div className="truncate pl-6 text-ui-11 text-ink-faint">
 										{t("channels.subtitle", {
 											project: entry.projectName,
-											count: entry.channel.messageCount,
+											count: entry.channel.subscribers,
 										})}
 									</div>
 								</button>
@@ -174,8 +189,67 @@ export function ChannelSection() {
 					)}
 				</div>
 			)}
+			{menu && (
+				<ContextMenu
+					anchor={menu.anchor}
+					onClose={() => setMenu(null)}
+					items={[
+						{
+							key: "copy-path",
+							label: t("channels.copyChannelPath"),
+							onSelect: () => {
+								void navigator.clipboard.writeText(
+									`${menu.entry.cwd}/.local/agent-work/channel/${menu.entry.channel.topic}`,
+								);
+								setMenu(null);
+							},
+						},
+						{
+							key: "delete",
+							label: t("channels.deleteChannel"),
+							danger: true,
+							separatorBefore: true,
+							onSelect: () => {
+								setDeleting(menu.entry);
+								setMenu(null);
+							},
+						},
+					]}
+				/>
+			)}
+			{deleting && (
+				<ConfirmDialog
+					title={t("channels.deleteChannel")}
+					description={t("channels.deleteChannelConfirm", { topic: deleting.channel.topic })}
+					confirmLabel={t("channels.deleteChannel")}
+					cancelLabel={t("common.cancel")}
+					danger
+					onCancel={() => setDeleting(null)}
+					onConfirm={() => {
+						const target = deleting;
+						setDeleting(null);
+						void (async () => {
+							const result = await getPi().deleteChannel({ cwd: target.cwd, topic: target.channel.topic });
+							if (!result.ok) {
+								pushToast("error", "channels.deleteFailed");
+								return;
+							}
+							// 删掉的正是当前打开的那个：退出到聊天，避免停在已不存在的频道
+							if (active?.cwd === target.cwd && active?.topic === target.channel.topic) {
+								useChannelViewStore.getState().backToList();
+							}
+							await refresh();
+						})();
+					}}
+				/>
+			)}
 		</section>
 	);
+}
+
+/** 项目名（cwd 最后一段），用于「建到：X」提示 */
+function projectNameOf(cwd: string): string {
+	return cwd.split(/[/]/).filter(Boolean).at(-1) ?? cwd;
 }
 
 /** 新频道建在哪个项目下：沿用当前所选项目；没有项目时退回第一个有频道的项目 */
@@ -212,10 +286,10 @@ function ChannelFilterTabs({ onChange }: { onChange: () => void }) {
 }
 
 /** 按三档过滤，跨项目扁平化（分页作用在整个频道序列上，而不是每个项目各 6 条） */
-function flattenChannels(
-	groups: ChannelProjectGroup[],
-	filter: ChannelFilter,
-): { cwd: string; projectName: string; channel: ChannelSummary }[] {
+/** 扁平化的频道条目（跨项目连续排列，供分页与右键菜单使用） */
+type ChannelEntry = { cwd: string; projectName: string; channel: ChannelSummary };
+
+function flattenChannels(groups: ChannelProjectGroup[], filter: ChannelFilter): ChannelEntry[] {
 	return groups.flatMap((group) =>
 		group.channels
 			.filter((channel) =>

@@ -186,6 +186,7 @@ import { makeAskUserTool } from "./tools/ask-user";
 import {
 	appendPost,
 	createChannel,
+	deleteChannel,
 	isSafeTopic,
 	listChannels,
 	makeChannelWatchExtension,
@@ -2684,19 +2685,40 @@ export class PiBackend {
 	}
 
 	/** 频道只读视图（一期）：列表与单个频道的消息，不改任何频道状态 */
-	listChannels(cwd: string, subscribedTopics: string[]): Promise<ChannelSummary[]> {
-		return listChannels(cwd, subscribedTopics);
+	listChannels(cwd: string): Promise<ChannelSummary[]> {
+		return listChannels(cwd, this.channelSubscriberCounts());
 	}
 
 	/** 跨项目聚合：一次拉多个项目的频道，按项目分组返回（无频道的项目不出现） */
 	async listAllChannels(cwds: string[]): Promise<ChannelProjectGroup[]> {
+		// 订阅按 topic 名登记（不含项目），因此整个列表共用一份计数
+		const counts = this.channelSubscriberCounts();
 		const out: ChannelProjectGroup[] = [];
 		for (const cwd of cwds) {
-			const channels = await listChannels(cwd, []);
+			const channels = await listChannels(cwd, counts);
 			if (channels.length === 0) continue;
 			out.push({ cwd, projectName: basename(cwd) || cwd, channels });
 		}
 		return out;
+	}
+
+	/**
+	 * topic → 订阅会话数。订阅按 topic 名登记（跨项目同名共享），这里如实按名汇总。
+	 * 用途：告诉用户「这个频道有没有会话会响应」——0 表示留言不会触发任何回复。
+	 */
+	private channelSubscriberCounts(): Map<string, number> {
+		const counts = new Map<string, number>();
+		for (const sessionId of this.channelSubs.loadedSessionIdsWithSubscriptions()) {
+			for (const topic of this.channelSubs.snapshot(sessionId).topics) {
+				counts.set(topic, (counts.get(topic) ?? 0) + 1);
+			}
+		}
+		return counts;
+	}
+
+	/** 删除频道（删整个目录，含 MESSAGES.md 与可能存在的 spec/plan）；topic 名不合法直接拒绝 */
+	async deleteChannel(cwd: string, topic: string): Promise<{ ok: boolean; error?: string }> {
+		return deleteChannel(cwd, topic);
 	}
 
 	getChannelMessages(cwd: string, topic: string): Promise<ChannelMessage[]> {
