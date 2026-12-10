@@ -484,6 +484,55 @@ describe("D7/D7b 契约：默认行为、逃生舱、与蒸发开关完全解耦
 	});
 });
 
+describe("模型切换不重用旧 usage（1145c7a / SDK 补丁 _hostUsageRoute）", () => {
+	it("切换模型后 contextWindow 用新模型，旧 usage 不被沿用", async () => {
+		const { session } = await setup({
+			contextWindow: 200_000,
+			sdkCompaction: { reserveTokens: 2000 },
+			guard: { thresholdPct: 100 }, // 不触发压缩，只观察 usage
+			stream: { text: "ok", usageInput: 120_000 },
+			history: bigHistory(),
+		});
+		try {
+			await session.prompt("问一句");
+			const before = session.getContextUsage();
+			expect(before?.contextWindow).toBe(200_000);
+			expect(before?.tokens ?? 0).toBeGreaterThan(100_000);
+
+			// 切到真正不同的物理模型（provider/id 都变）：旧 usage 不得沿用，
+			// 否则会把上一个模型的 120k 当成本模型用量，直接超窗。
+			await session.setModel({ ...MODEL(20_000), id: "another-model", name: "another-model" } as never);
+			const after = session.getContextUsage();
+			expect(after?.contextWindow).toBe(20_000);
+			expect(after?.tokens ?? 0).toBeLessThan(120_000);
+		} finally {
+			session.dispose();
+		}
+	});
+
+	it("同一物理路由只改窗口时仍沿用 usage（虚拟选择不该丢保护）", async () => {
+		const { session } = await setup({
+			contextWindow: 200_000,
+			sdkCompaction: { reserveTokens: 2000 },
+			guard: { thresholdPct: 100 },
+			stream: { text: "ok", usageInput: 120_000 },
+			history: bigHistory(),
+		});
+		try {
+			await session.prompt("问一句");
+			const before = session.getContextUsage();
+
+			// provider/id 不变，仅窗口变：仍算同一后端，usage 必须保留，不能退化成估算。
+			await session.setModel(MODEL(20_000) as never);
+			const after = session.getContextUsage();
+			expect(after?.contextWindow).toBe(20_000);
+			expect(after?.tokens).toBe(before?.tokens);
+		} finally {
+			session.dispose();
+		}
+	});
+});
+
 describe("SDK 自动压缩关闭的优先级", () => {
 	it("SDK 关闭后不再自动压缩；手动压缩仍有界", async () => {
 		const { session, observations } = await setup({
