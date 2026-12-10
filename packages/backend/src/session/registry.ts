@@ -145,6 +145,8 @@ export class SessionRegistry {
 			createdAt: times.createdAt,
 			modifiedAt: times.modifiedAt,
 			readOnly: entry.readOnly || undefined,
+			// 暂停态只对活跃会话有意义：打开/重载时用它恢复提示，之后由 compaction_pause 事件接管
+			compactionPause: session.compactionPause ?? null,
 		};
 	}
 

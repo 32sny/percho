@@ -162,6 +162,41 @@ describe("SessionRegistry toMeta 时间字段（spec D1 取代 D7 的 birthtime 
 		expect(meta.createdAt).toBeGreaterThanOrEqual(before);
 		expect(meta.createdAt).toBeLessThanOrEqual(Date.now());
 	});
+
+	/** toMeta 需要 sessionManager.getHeader()：给个只提供 header 的桩 */
+	function entryWithPause(sessionId: string, pause: unknown): RegisteredSession {
+		const { entry } = makeEntry(sessionId, join(dir, `${sessionId}.jsonl`));
+		return {
+			...entry,
+			session: {
+				...(entry.session as unknown as object),
+				sessionManager: { getHeader: () => ({ timestamp: CREATED_ISO }), getEntries: () => [] },
+				compactionPause: pause,
+			},
+		} as unknown as RegisteredSession;
+	}
+
+	it("toMeta 带上压缩暂停态（活跃会话重连恢复的唯一来源）", () => {
+		const pause = {
+			reason: "nothing-to-compact" as const,
+			tokens: 5000,
+			contextWindow: 20_000,
+			thresholdTokens: 6000,
+		};
+		const paused = entryWithPause("pause-session", pause);
+		const registry = new SessionRegistry();
+		registry.add(paused);
+
+		expect(registry.toMeta(paused).compactionPause).toEqual(pause);
+	});
+
+	it("未暂停时 toMeta 的 compactionPause 为 null", () => {
+		const entry = entryWithPause("no-pause-session", null);
+		const registry = new SessionRegistry();
+		registry.add(entry);
+
+		expect(registry.toMeta(entry).compactionPause).toBeNull();
+	});
 });
 
 // ---------------------------------------------------------------------------

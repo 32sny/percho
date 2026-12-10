@@ -1,4 +1,5 @@
 import type {
+	CompactionPause,
 	ControlSendFailure,
 	ControlSendFailureOutcome,
 	ControlSnapshot,
@@ -97,6 +98,8 @@ interface TranscriptStore {
 	prependHistory: (sessionId: string, messages: UIMessage[]) => void;
 	/** 直接设置排队中的 followUp（打开/切换会话时从 backend 拉初始值；运行中由 queue_update 事件驱动） */
 	setFollowUpQueue: (sessionId: string, queue: string[]) => void;
+	/** 打开/重载会话时从 backend 恢复暂停态（compaction_pause 事件已过去时用；之后以事件为准） */
+	setCompactionPause: (sessionId: string, pause: CompactionPause | null) => void;
 	/** 打开会话时从 backend 恢复任务列表（compaction 后 UI 面板数据源；仅写 todos，不动消息） */
 	loadTodos: (sessionId: string, todos: TodoItem[]) => void;
 }
@@ -396,6 +399,20 @@ export const useTranscriptStore = create<TranscriptStore>((set) => ({
 					[sessionId]: {
 						...(current ?? { ...EMPTY_ENTRY }),
 						followUpQueue: queue,
+					},
+				},
+			};
+		});
+	},
+	setCompactionPause: (sessionId, pause) => {
+		set((state) => {
+			const current = state.bySession[sessionId];
+			return {
+				bySession: {
+					...state.bySession,
+					[sessionId]: {
+						...(current ?? { ...EMPTY_ENTRY }),
+						compactionPause: pause,
 					},
 				},
 			};

@@ -1,6 +1,9 @@
-import type { AgentSessionEvent as PiAgentSessionEvent } from "@earendil-works/pi-coding-agent";
+import type {
+	AgentSessionEvent as PiAgentSessionEvent,
+	CompactionPause,
+} from "@earendil-works/pi-coding-agent";
 
-export type { CompactionPause } from "@earendil-works/pi-coding-agent";
+export type { CompactionPause };
 import type { AskUserReceipt } from "./ask-user";
 import type { ComposerDocument } from "./composer-document";
 import type { MessageControlUpdateEvent } from "./message-control";
@@ -151,6 +154,12 @@ export interface SessionMeta {
 	active: boolean;
 	/** 只读会话（subagent 产物检视，spec §8.1）：禁用输入/fork/撤回/模型切换 */
 	readOnly?: boolean;
+	/**
+	 * 当前压缩暂停态（仅活跃会话由 `registry.toMeta` 填写；历史会话为 undefined）。
+	 * 用途：打开/重载会话时恢复暂停提示（`compaction_pause` 事件已过去的场景）；
+	 * 之后的实时变化仍由事件驱动，以事件为准。
+	 */
+	compactionPause?: CompactionPause | null;
 	/** 消息条数（用于历史列表展示） */
 	messageCount: number;
 	/** 创建时间（unix 毫秒） */

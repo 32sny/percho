@@ -88,6 +88,23 @@ afterEach(() => {
 });
 
 describe("session loader owns flights and data, not navigation", () => {
+	it("打开会话时用 meta 的暂停态恢复（compaction_pause 事件已过去的重载场景）", async () => {
+		const f = fixture("paused");
+		const pause = {
+			reason: "failed" as const,
+			tokens: 5000,
+			contextWindow: 20_000,
+			thresholdTokens: 6000,
+			errorMessage: "boom",
+		};
+		pi.openSession.mockResolvedValueOnce({ ...meta("paused"), compactionPause: pause });
+
+		const opened = await f.loader.ensureOpenSession("/paused.jsonl");
+
+		expect(opened?.compactionPause).toEqual(pause);
+		expect(useTranscriptStore.getState().bySession.paused?.compactionPause).toEqual(pause);
+	});
+
 	it("forget invalidates old file landing; old finally cannot remove a new flight", async () => {
 		const f = fixture("file"),
 			old = deferred<SessionMeta>(),

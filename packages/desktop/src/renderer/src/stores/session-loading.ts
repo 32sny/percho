@@ -217,7 +217,11 @@ export function createSessionLoader(ports: SessionDataPorts) {
 			if (!isCurrent()) return null;
 			pushToast("warning", "toast.sessionOpenFailed", errText(error));
 		}
-		return isCurrent() ? meta : null;
+		if (!isCurrent()) return null;
+		// 暂停态不从历史消息推导：事件已过去（重载/切回）时用 meta 快照补一次。
+		// 之后的实时变化仍由 compaction_pause 事件驱动，事件晚到会自然覆盖这里。
+		useTranscriptStore.getState().setCompactionPause(meta.sessionId, meta.compactionPause ?? null);
+		return meta;
 	}
 
 	function forget(sessionId: string, file?: string): void {
