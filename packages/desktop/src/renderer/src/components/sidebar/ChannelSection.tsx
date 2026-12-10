@@ -1,13 +1,15 @@
 import type { ChannelProjectGroup, ChannelSummary } from "@percho/shared";
 import { useState } from "react";
 import { getPi } from "../../api";
-import { useT } from "../../i18n";
+import { type Translate, useT } from "../../i18n";
 import { hasMoreSessions, visibleSessions } from "../../lib/sidebar-visible-count";
 import { type ChannelFilter, useChannelViewStore } from "../../stores/channel-view";
 import { useProjectsStore } from "../../stores/projects";
 import { pushToast } from "../../stores/toasts";
 import { ChannelBell } from "../channels/ChannelBell";
+import { CopyIcon, TrashIcon } from "../icons";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
+import type { ContextMenuItem } from "../ui/ContextMenu";
 import { ContextMenu } from "../ui/ContextMenu";
 import type { MenuAnchor } from "../ui/place-menu";
 
@@ -206,28 +208,18 @@ export function ChannelSection() {
 				<ContextMenu
 					anchor={menu.anchor}
 					onClose={() => setMenu(null)}
-					items={[
-						{
-							key: "copy-path",
-							label: t("channels.copyChannelPath"),
-							onSelect: () => {
-								void navigator.clipboard.writeText(
-									`${menu.entry.cwd}/.local/agent-work/channel/${menu.entry.channel.topic}`,
-								);
-								setMenu(null);
-							},
+					items={channelMenuItems(t, {
+						onCopyPath: () => {
+							void navigator.clipboard.writeText(
+								`${menu.entry.cwd}/.local/agent-work/channel/${menu.entry.channel.topic}`,
+							);
+							setMenu(null);
 						},
-						{
-							key: "delete",
-							label: t("channels.deleteChannel"),
-							danger: true,
-							separatorBefore: true,
-							onSelect: () => {
-								setDeleting(menu.entry);
-								setMenu(null);
-							},
+						onDelete: () => {
+							setDeleting(menu.entry);
+							setMenu(null);
 						},
-					]}
+					})}
 				/>
 			)}
 			{deleting && (
@@ -258,6 +250,32 @@ export function ChannelSection() {
 			)}
 		</section>
 	);
+}
+
+/**
+ * 频道右键菜单项：与 `projectMenuItems` / 会话菜单同一套规格
+ * （`ContextMenu` 内置 `h-[30px] gap-[10px] px-2 text-ui-13` + 左侧 13px 单色图标，见 docs/ui.md）。
+ */
+function channelMenuItems(
+	t: Translate,
+	ops: { onCopyPath: () => void; onDelete: () => void },
+): ContextMenuItem[] {
+	return [
+		{
+			key: "copy-path",
+			label: t("channels.copyChannelPath"),
+			icon: <CopyIcon size={13} />,
+			onSelect: ops.onCopyPath,
+		},
+		{
+			key: "delete",
+			label: t("channels.deleteChannel"),
+			icon: <TrashIcon size={13} />,
+			separatorBefore: true,
+			danger: true,
+			onSelect: ops.onDelete,
+		},
+	];
 }
 
 /** 项目名（cwd 最后一段），用于「建到：X」提示 */
