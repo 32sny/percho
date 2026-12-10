@@ -25,6 +25,7 @@ export {
 	topicDir,
 	validateTopic,
 } from "./init";
+export { appendPost } from "./post";
 export {
 	buildSubsPayload,
 	type RestoredSubscriptions,

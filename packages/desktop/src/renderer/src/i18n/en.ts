@@ -262,6 +262,8 @@ export const en: Messages = {
 		noMessages: "No messages in this channel yet.",
 		messages: "messages",
 		closed: "Closed",
+		postPlaceholder: "Message this channel (Enter to send, Shift+Enter for newline)",
+		send: "Send",
 		loadFailed: "Failed to read channels. Try again later.",
 	},
 	permission: {

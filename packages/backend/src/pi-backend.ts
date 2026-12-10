@@ -184,6 +184,8 @@ import { SettingsService } from "./settings/settings";
 import { slashCommandsForLoader, slashCommandsForSession } from "./slash-commands";
 import { makeAskUserTool } from "./tools/ask-user";
 import {
+	appendPost,
+	isSafeTopic,
 	listChannels,
 	makeChannelWatchExtension,
 	readChannelMessages,
@@ -2698,6 +2700,15 @@ export class PiBackend {
 
 	getChannelMessages(cwd: string, topic: string): Promise<ChannelMessage[]> {
 		return readChannelMessages(cwd, topic);
+	}
+
+	/** 人类发帖：写入 MESSAGES.md，作者标 human。
+	 *  不 markSelfWrite：人类不是「某个会话的 AI 自己写」，所有订阅方都该收到唤醒；
+	 *  自写抑制只用于 channel_post 工具，防「自订阅频道自 post 自我唤醒」。 */
+	async postChannelMessage(cwd: string, topic: string, message: string): Promise<void> {
+		const text = message.trim();
+		if (!isSafeTopic(topic) || text.length === 0) return;
+		await appendPost(cwd, { topic, message: text, sessionId: "human" });
 	}
 
 	getCodemodeConfig(): { enabled: boolean; only: boolean } {

@@ -1,4 +1,6 @@
 import type { ChannelMessage } from "@percho/shared";
+import { useState } from "react";
+import { getPi } from "../../api";
 import { useT } from "../../i18n";
 import { useChannelViewStore } from "../../stores/channel-view";
 
@@ -43,10 +45,64 @@ export function ChannelPane() {
 			</div>
 
 			<div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6 thin-scrollbar">
-				{error && <p className="py-2 text-ui-12 text-danger">{t("channels.loadFailed")}</p>}
+				{error && <p className="py-2 text-ui-12 text-err">{t("channels.loadFailed")}</p>}
 				{!active && total === 0 && <p className="py-6 text-ui-13 text-ink-faint">{t("channels.empty")}</p>}
 				{!active && total > 0 && <ChannelGroups onOpen={openTopic} />}
 				{active && <ChannelMessages topic={active.topic} messages={messages} />}
+			</div>
+			{active && <ChannelComposer cwd={active.cwd} topic={active.topic} />}
+		</div>
+	);
+}
+
+/**
+ * 发帖输入框（二期）：写入 MESSAGES.md，作者标 `human`。
+ *
+ * 不调 markSelfWrite —— 人类不是「某个会话的 AI 自己写」，所有订阅该频道的会话都该被唤醒；
+ * 自写抑制只用于 `channel_post` 工具，防「自订阅频道自 post 自我唤醒」。
+ */
+function ChannelComposer({ cwd, topic }: { cwd: string; topic: string }) {
+	const t = useT();
+	const refresh = useChannelViewStore((s) => s.refresh);
+	const [text, setText] = useState("");
+	const [sending, setSending] = useState(false);
+
+	const send = async () => {
+		const message = text.trim();
+		if (!message || sending) return;
+		setSending(true);
+		try {
+			await getPi().postChannelMessage({ cwd, topic, message });
+			setText("");
+			await refresh();
+		} finally {
+			setSending(false);
+		}
+	};
+
+	return (
+		<div className="shrink-0 border-t border-border px-6 py-3">
+			<div className="flex items-end gap-2">
+				<textarea
+					className="max-h-32 min-h-[38px] flex-1 resize-none rounded-lg bg-hover px-3 py-2 text-ui-13 text-ink outline-none placeholder:text-ink-faint"
+					placeholder={t("channels.postPlaceholder")}
+					value={text}
+					onChange={(event) => setText(event.target.value)}
+					onKeyDown={(event) => {
+						if (event.key === "Enter" && !event.shiftKey) {
+							event.preventDefault();
+							void send();
+						}
+					}}
+				/>
+				<button
+					type="button"
+					className="rounded-lg bg-accent px-3 py-2 text-ui-13 text-on-accent transition-opacity disabled:opacity-40"
+					disabled={!text.trim() || sending}
+					onClick={() => void send()}
+				>
+					{t("channels.send")}
+				</button>
 			</div>
 		</div>
 	);

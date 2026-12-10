@@ -52,6 +52,7 @@ export function registerSettingsIpc(backend: PiBackend): void {
 		// 频道只读视图（一期）：列表与单个频道的消息，不改任何频道状态
 		listChannels: ({ cwd, subscribedTopics }) => backend.listChannels(cwd, subscribedTopics),
 		listAllChannels: ({ cwds }) => backend.listAllChannels(cwds),
+		postChannelMessage: ({ cwd, topic, message }) => backend.postChannelMessage(cwd, topic, message),
 		getChannelMessages: ({ cwd, topic }) => backend.getChannelMessages(cwd, topic),
 		getCodemodeConfig: () => backend.getCodemodeConfig(),
 		setCodemodeEnabled: ({ enabled }) => backend.setCodemodeEnabled(enabled),

@@ -224,6 +224,8 @@ export const zh = {
 		noMessages: "这个频道还没有消息。",
 		messages: "条消息",
 		closed: "已关闭",
+		postPlaceholder: "发消息到这个频道（Enter 发送，Shift+Enter 换行）",
+		send: "发送",
 		loadFailed: "读取频道失败，稍后重试。",
 	},
 	permission: {
