@@ -1,5 +1,6 @@
 import { useT } from "../../i18n";
 import { useChannelViewStore } from "../../stores/channel-view";
+import { ChannelIcon } from "../icons";
 
 /**
  * 侧栏「协作频道」分组（对齐上游形态：频道直接列在会话旁边，点击切到主区域）。
@@ -9,6 +10,14 @@ import { useChannelViewStore } from "../../stores/channel-view";
  *
  * 空列表整段不渲染，避免给没用过频道的项目添噪音。
  */
+/** 频道最后活动时间的短格式：`2026-12-10 15:44:54` → `12月10日`；旧格式只有时刻则原样取前 5 字 */
+function shortDate(at: string | null): string {
+	if (!at) return "";
+	const full = /(\d{4})-(\d{2})-(\d{2})/.exec(at);
+	if (full) return `${Number(full[2] ?? 0)}月${Number(full[3] ?? 0)}日`;
+	return at.slice(0, 5);
+}
+
 export function ChannelSection() {
 	const t = useT();
 	const groups = useChannelViewStore((s) => s.groups);
@@ -45,15 +54,21 @@ export function ChannelSection() {
 									<li key={`${group.cwd}:${channel.topic}`}>
 										<button
 											type="button"
-											className={`flex h-7 w-full items-center gap-1.5 rounded-[7px] px-2 text-left text-ui-12 transition-colors hover:bg-hover ${
+											className={`flex h-[31px] w-full items-center gap-2 rounded-[7px] px-1.5 text-left text-ui-135 transition-colors hover:bg-hover ${
 												isActive ? "font-medium text-ink" : "text-ink-dim"
 											}`}
 											onClick={() => void openTopic(group.cwd, channel.topic)}
 										>
-											<span className="truncate">#{channel.topic}</span>
-											{channel.closed && (
-												<span className="shrink-0 text-ui-12 text-ink-faint">{t("channels.closed")}</span>
-											)}
+											<span
+												className="grid h-4 w-4 shrink-0 place-items-center text-ink-faint"
+												aria-hidden="true"
+											>
+												<ChannelIcon size={12} />
+											</span>
+											<span className="min-w-0 flex-1 truncate">{channel.topic}</span>
+											<span className="shrink-0 text-ui-11 text-ink-faint">
+												{channel.closed ? t("channels.closed") : shortDate(channel.lastAt)}
+											</span>
 										</button>
 									</li>
 								);

@@ -154,7 +154,7 @@ function ChannelMessages({ messages }: { messages: ChannelMessage[] | null }) {
 		return <p className="py-6 text-ui-13 text-ink-faint">{t("channels.noMessages")}</p>;
 	}
 	return (
-		<ul className="flex flex-col gap-0.5 py-2">
+		<ul className="flex flex-col gap-2 py-3">
 			{messages.map((message) => (
 				<li key={message.id} className="rounded-lg px-3 py-2.5 transition-colors hover:bg-hover">
 					<div className="mb-1 flex items-baseline gap-2">
