@@ -23,32 +23,32 @@ export function ChannelPane() {
 
 	return (
 		<div className="relative flex min-h-0 flex-1 flex-col">
-			<div className="flex shrink-0 items-center gap-2 px-6 py-3">
+			<div className="flex shrink-0 items-center gap-3 border-b border-border px-6 py-2.5">
 				{active && (
 					<button
 						type="button"
-						className="rounded-lg px-2 py-1 text-ui-12 text-ink-faint transition-colors hover:bg-hover hover:text-ink-2"
+						className="rounded-md px-1.5 py-0.5 text-ui-12 text-ink-faint transition-colors hover:bg-hover hover:text-ink-2"
 						onClick={backToList}
 					>
 						{t("channels.back")}
 					</button>
 				)}
-				<h2 className="text-ui-14 leading-[calc(1.25_/_0.875)] font-semibold text-ink">
+				<h2 className="text-ui-13 font-medium text-ink-2">
 					{active ? `#${active.topic}` : t("channels.title")}
 				</h2>
 				{/* 频道按项目隔离：标出所属项目，否则跨项目同名频道会分不清 */}
 				{active && (
-					<span className="max-w-[260px] truncate text-ui-12 text-ink-faint" title={active.cwd}>
+					<span className="max-w-[260px] truncate text-ui-11 text-ink-faint" title={active.cwd}>
 						{active.projectName}
 					</span>
 				)}
 			</div>
 
-			<div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6 thin-scrollbar">
+			<div className="min-h-0 flex-1 overflow-y-auto px-3 pb-6 thin-scrollbar">
 				{error && <p className="py-2 text-ui-12 text-err">{t("channels.loadFailed")}</p>}
 				{!active && total === 0 && <p className="py-6 text-ui-13 text-ink-faint">{t("channels.empty")}</p>}
 				{!active && total > 0 && <ChannelGroups onOpen={openTopic} />}
-				{active && <ChannelMessages topic={active.topic} messages={messages} />}
+				{active && <ChannelMessages messages={messages} />}
 			</div>
 			{active && <ChannelComposer cwd={active.cwd} topic={active.topic} />}
 		</div>
@@ -148,28 +148,31 @@ function ChannelGroups({ onOpen }: { onOpen: (cwd: string, topic: string) => voi
 	);
 }
 
-function ChannelMessages({ topic, messages }: { topic: string; messages: ChannelMessage[] | null }) {
+function ChannelMessages({ messages }: { messages: ChannelMessage[] | null }) {
 	const t = useT();
 	if (!messages || messages.length === 0) {
 		return <p className="py-6 text-ui-13 text-ink-faint">{t("channels.noMessages")}</p>;
 	}
 	return (
-		<ul className="flex flex-col gap-4">
+		<ul className="flex flex-col gap-0.5 py-2">
 			{messages.map((message) => (
-				<li key={message.id} className="flex flex-col gap-1">
-					<div className="flex items-baseline gap-2">
+				<li key={message.id} className="rounded-lg px-3 py-2.5 transition-colors hover:bg-hover">
+					<div className="mb-1 flex items-baseline gap-2">
 						<span
-							className={message.author === "human" ? "text-ui-12 text-accent" : "text-ui-12 text-ink-dim"}
+							className={
+								message.author === "human"
+									? "text-ui-12 font-medium text-accent"
+									: "text-ui-12 font-medium text-ink-2"
+							}
 						>
 							{message.author}
 						</span>
-						<span className="text-ui-12 text-ink-faint">{message.at}</span>
-						{message.closed && <span className="text-ui-12 text-ink-faint">{t("channels.closed")}</span>}
+						<span className="text-ui-11 text-ink-faint">{message.at}</span>
+						{message.closed && <span className="text-ui-11 text-ink-faint">{t("channels.closed")}</span>}
 					</div>
 					<p className="whitespace-pre-wrap break-words text-ui-13 text-ink-2 select-text">{message.body}</p>
 				</li>
 			))}
-			<li className="text-ui-12 text-ink-faint">#{topic}</li>
 		</ul>
 	);
 }

@@ -67,6 +67,18 @@ describe("parseMessages", () => {
 	it("空文件返回空数组", () => {
 		expect(parseMessages("demo", "")).toEqual([]);
 	});
+
+	it("兼容早期格式：[会话B] 时间 / 仅 [会话A]（无 · 分隔）", () => {
+		const md = "## [会话B] 19:35\n\n第一段\n\n---\n## [会话A]\n\n第二段\n\n---\n";
+		const msgs = parseMessages("demo", md);
+		expect(msgs[0]).toMatchObject({ author: "会话B", at: "19:35", body: "第一段" });
+		expect(msgs[1]).toMatchObject({ author: "会话A", at: "", body: "第二段" });
+	});
+
+	it("现行格式带 CLOSED 时作者不被吞掉", () => {
+		const [msg] = parseMessages("demo", ENTRY("2026-12-17 12:00", "01a152c1", "收工", true));
+		expect(msg).toMatchObject({ author: "01a152c1", at: "2026-12-17 12:00", closed: true });
+	});
 });
 
 describe("isSafeTopic", () => {

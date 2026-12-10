@@ -12,8 +12,30 @@ import type { ChannelMessage, ChannelSummary } from "@percho/shared";
 import { channelRoot } from "./init";
 import { MESSAGES_FILE } from "./post";
 
-/** 标题行：`## 2026-12-17 11:29 · 01a1e210 · [CLOSED]`（作者与 CLOSED 都可缺省） */
-const HEADER = /^##\s+(.+?)(?:\s+·\s+([^\s·]+))?(\s+·\s+\[CLOSED\])?\s*$/;
+/** 标题行前缀：`## ...`；内容由 `parseHeader` 兼容新旧两种写法 */
+const HEADER_PREFIX = /^##\s+/;
+
+/**
+ * 解析标题行，兼容两种历史写法：
+ * - 现行：`2026-12-17 11:29 · 01a1e210`（可带 `· [CLOSED]`）
+ * - 早期：`[会话B] 19:35` / 仅 `[会话A]`（没有 `·` 分隔，作者写在方括号里）
+ */
+function parseHeader(line: string): { at: string; author: string; closed: boolean } | null {
+	if (!HEADER_PREFIX.test(line)) return null;
+	const raw = line.replace(HEADER_PREFIX, "").trim();
+	if (!raw) return null;
+	const closed = /·\s*\[CLOSED\]/.test(raw);
+	const parts = raw
+		.split("·")
+		.map((part) => part.trim())
+		.filter((part) => part.length > 0 && part !== "[CLOSED]");
+	if (parts.length >= 2) {
+		return { at: parts[0] ?? "", author: (parts[1] ?? "").replace(/^\[|\]$/g, ""), closed };
+	}
+	const legacy = /^\[([^\]]+)\]\s*(.*)$/.exec(raw);
+	if (legacy) return { at: legacy[2] ?? "", author: legacy[1] ?? "unknown", closed };
+	return { at: raw, author: "unknown", closed };
+}
 const PREVIEW_CHARS = 80;
 
 /**
@@ -47,15 +69,10 @@ export function parseMessages(topic: string, markdown: string): ChannelMessage[]
 	};
 
 	for (const line of markdown.split(/\r?\n/)) {
-		const header = HEADER.exec(line);
+		const header = parseHeader(line);
 		if (header) {
 			flush();
-			current = {
-				at: header[1]?.trim() ?? "",
-				author: header[2] ?? "unknown",
-				closed: Boolean(header[3]),
-				body: [],
-			};
+			current = { ...header, body: [] };
 			continue;
 		}
 		if (current) current.body.push(line);
