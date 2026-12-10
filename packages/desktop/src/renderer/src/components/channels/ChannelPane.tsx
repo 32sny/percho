@@ -1,5 +1,5 @@
 import type { ChannelMessage } from "@percho/shared";
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { getPi } from "../../api";
 import { useT } from "../../i18n";
 import { useChannelViewStore } from "../../stores/channel-view";
@@ -19,6 +19,34 @@ export function ChannelPane() {
 	const active = useChannelViewStore((s) => s.active);
 	const messages = useChannelViewStore((s) => s.messages);
 	const setView = useChannelViewStore((s) => s.setView);
+
+	// 回到底部：离底超过一屏的 1/3 才浮出按钮，避免短内容时抖
+	const scrollRef = useRef<HTMLDivElement | null>(null);
+	const [atBottom, setAtBottom] = useState(true);
+	const [showJump, setShowJump] = useState(false);
+
+	const syncBottom = useCallback(() => {
+		const el = scrollRef.current;
+		if (!el) return;
+		const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
+		setAtBottom(distance < 24);
+		setShowJump(distance > el.clientHeight / 3);
+	}, []);
+
+	const jumpToBottom = useCallback(() => {
+		const el = scrollRef.current;
+		if (!el) return;
+		el.scrollTo({
+			top: el.scrollHeight,
+			behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+		});
+	}, []);
+
+	// 切频道先贴底；新留言到达时「原本就在底部」才跟着走，不打断向上翻历史的阅读
+	// biome-ignore lint/correctness/useExhaustiveDependencies: 只依赖切换目标与条数，故意不绑 atBottom
+	useEffect(() => {
+		if (atBottom) jumpToBottom();
+	}, [active?.cwd, active?.topic, messages?.length]);
 
 	return (
 		<div className="relative flex min-h-0 flex-1 flex-col">
@@ -41,9 +69,37 @@ export function ChannelPane() {
 							{t("channels.subtitle", { project: active.projectName, count: messages?.length ?? 0 })}
 						</p>
 					</header>
-					<div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6 thin-scrollbar">
+					<div
+						ref={scrollRef}
+						onScroll={syncBottom}
+						className="min-h-0 flex-1 overflow-y-auto px-6 pb-6 thin-scrollbar"
+					>
 						<ChannelMessages messages={messages} environment={active.cwd} />
 					</div>
+					{showJump && (
+						<button
+							type="button"
+							onClick={jumpToBottom}
+							className="absolute bottom-[104px] left-1/2 z-10 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-border bg-surface/95 px-3 py-1.5 text-ui-12 leading-[calc(1_/_0.75)] text-ink-2 shadow-pop backdrop-blur transition-colors hover:bg-hover"
+							aria-label={t("message.scrollToBottom")}
+						>
+							<svg
+								width="13"
+								height="13"
+								viewBox="0 0 24 24"
+								fill="none"
+								stroke="currentColor"
+								strokeWidth="2"
+								strokeLinecap="round"
+								strokeLinejoin="round"
+								aria-hidden="true"
+							>
+								<path d="M12 5v14" />
+								<path d="m19 12-7 7-7-7" />
+							</svg>
+							{t("message.scrollToBottom")}
+						</button>
+					)}
 					<ChannelComposer cwd={active.cwd} topic={active.topic} />
 				</>
 			) : (

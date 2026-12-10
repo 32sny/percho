@@ -1,6 +1,7 @@
-import type { ChannelProjectGroup } from "@percho/shared";
+import type { ChannelProjectGroup, ChannelSummary } from "@percho/shared";
 import { useState } from "react";
 import { useT } from "../../i18n";
+import { hasMoreSessions, visibleSessions } from "../../lib/sidebar-visible-count";
 import { type ChannelFilter, useChannelViewStore } from "../../stores/channel-view";
 import { ChannelBell } from "../channels/ChannelBell";
 
@@ -22,9 +23,14 @@ export function ChannelSection() {
 	const openTopic = useChannelViewStore((s) => s.openTopic);
 
 	const [expanded, setExpanded] = useState(true);
+	// 「显示更多」点击次数：与项目分组同一套纯函数（6 + 16 × n），只活在内存里
+	const [moreClicks, setMoreClicks] = useState(0);
 	const total = groups.reduce((sum, group) => sum + group.channels.length, 0);
 	const inChannels = view === "channels";
-	const visible = filterGroups(groups, filter);
+	// 扁平化（跨项目连续排列）后再分页：与项目分组同一套 6 + 16 × n 规则
+	const all = flattenChannels(groups, filter);
+	const page = visibleSessions(all, moreClicks);
+	const hasMore = hasMoreSessions(all.length, moreClicks);
 
 	return (
 		<section className="mb-1 flex flex-col">
@@ -48,48 +54,48 @@ export function ChannelSection() {
 
 			{inChannels && expanded && (
 				<div className="flex flex-col gap-1 pt-1 pl-1">
-					<ChannelFilterTabs />
-					{visible.length === 0 ? (
+					<ChannelFilterTabs onChange={() => setMoreClicks(0)} />
+					{all.length === 0 ? (
 						<p className="px-2 py-2 text-ui-11 text-ink-faint">{t(`channels.empty_${filter}`)}</p>
 					) : (
-						visible.map((group) => (
-							<div key={group.cwd} className="flex flex-col">
-								{visible.length > 1 && (
-									<div className="truncate px-2 py-0.5 text-ui-11 text-ink-faint" title={group.cwd}>
-										{group.projectName}
+						page.map((entry) => {
+							const isActive = active?.cwd === entry.cwd && active?.topic === entry.channel.topic;
+							return (
+								<button
+									key={`${entry.cwd}:${entry.channel.topic}`}
+									type="button"
+									className={`w-full rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-hover ${
+										isActive ? "bg-hover" : ""
+									}`}
+									onClick={() => void openTopic(entry.cwd, entry.channel.topic)}
+								>
+									<div className="flex items-center gap-2 text-ui-13 text-ink-2">
+										<ChannelBell />
+										<span className="min-w-0 flex-1 truncate">{entry.channel.topic}</span>
+										{entry.channel.lastAt && (
+											<span className="shrink-0 text-ui-11 text-ink-faint">
+												{activityTime(entry.channel.lastAt)}
+											</span>
+										)}
 									</div>
-								)}
-								{group.channels.map((channel) => {
-									const isActive = active?.cwd === group.cwd && active.topic === channel.topic;
-									return (
-										<button
-											key={`${group.cwd}:${channel.topic}`}
-											type="button"
-											className={`w-full rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-hover ${
-												isActive ? "bg-hover" : ""
-											}`}
-											onClick={() => void openTopic(group.cwd, channel.topic)}
-										>
-											<div className="flex items-center gap-2 text-ui-13 text-ink-2">
-												<ChannelBell />
-												<span className="min-w-0 flex-1 truncate">{channel.topic}</span>
-												{channel.lastAt && (
-													<span className="shrink-0 text-ui-11 text-ink-faint">
-														{activityTime(channel.lastAt)}
-													</span>
-												)}
-											</div>
-											<div className="truncate pl-6 text-ui-11 text-ink-faint">
-												{t("channels.subtitle", {
-													project: group.projectName,
-													count: channel.messageCount,
-												})}
-											</div>
-										</button>
-									);
-								})}
-							</div>
-						))
+									<div className="truncate pl-6 text-ui-11 text-ink-faint">
+										{t("channels.subtitle", {
+											project: entry.projectName,
+											count: entry.channel.messageCount,
+										})}
+									</div>
+								</button>
+							);
+						})
+					)}
+					{hasMore && (
+						<button
+							type="button"
+							className="flex h-[31px] w-full items-center rounded-[7px] pl-[30px] text-left text-ui-12 text-ink-faint transition-colors hover:bg-hover hover:text-ink-2"
+							onClick={() => setMoreClicks((prev) => prev + 1)}
+						>
+							{t("sidebar.showMore")}
+						</button>
 					)}
 				</div>
 			)}
@@ -98,7 +104,7 @@ export function ChannelSection() {
 }
 
 /** 三档：频道（进行中）/ 已归档 / 全部 */
-function ChannelFilterTabs() {
+function ChannelFilterTabs({ onChange }: { onChange: () => void }) {
 	const t = useT();
 	const filter = useChannelViewStore((s) => s.filter);
 	const setFilter = useChannelViewStore((s) => s.setFilter);
@@ -112,7 +118,10 @@ function ChannelFilterTabs() {
 					className={`flex-1 rounded-md px-1.5 py-1 text-ui-11 transition-colors ${
 						filter === value ? "bg-surface text-ink shadow-soft" : "text-ink-faint hover:text-ink-2"
 					}`}
-					onClick={() => setFilter(value)}
+					onClick={() => {
+						setFilter(value);
+						onChange();
+					}}
 					aria-pressed={filter === value}
 				>
 					{t(`channels.${value}`)}
@@ -122,16 +131,18 @@ function ChannelFilterTabs() {
 	);
 }
 
-/** 按三档过滤频道并丢掉空项目 */
-function filterGroups(groups: ChannelProjectGroup[], filter: ChannelFilter): ChannelProjectGroup[] {
-	return groups
-		.map((group) => ({
-			...group,
-			channels: group.channels.filter((channel) =>
+/** 按三档过滤，跨项目扁平化（分页作用在整个频道序列上，而不是每个项目各 6 条） */
+function flattenChannels(
+	groups: ChannelProjectGroup[],
+	filter: ChannelFilter,
+): { cwd: string; projectName: string; channel: ChannelSummary }[] {
+	return groups.flatMap((group) =>
+		group.channels
+			.filter((channel) =>
 				filter === "all" ? true : filter === "archived" ? channel.closed : !channel.closed,
-			),
-		}))
-		.filter((group) => group.channels.length > 0);
+			)
+			.map((channel) => ({ cwd: group.cwd, projectName: group.projectName, channel })),
+	);
 }
 
 /** 活动时间：今天显示时刻，其他显示月/日 */
