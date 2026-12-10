@@ -108,3 +108,45 @@
 | 2026-12-09 | m5 首评三小 | 落 1 / 弃 2 | 落：749b216(7cbbfbf 嫁接 2 行；typecheck 三工作区零错)；弃：6936b42（environment-ui-state/SSH 谱系缺席，31 文件 +1382）、64c6310（execution-handlers+remote-runtime 双面缺席，1992 行） |
 | 2026-12-09 | §0 SDK 1.7.0 基线对齐 | 已落地 | 上游 `cac1fb9` 调和入库本地 `d6367d1`（36 文件 / 810+ / 41-）：含 `sdk-upgrade-compat.test.ts`、`sdk-model-diagnostics.test.ts`、model-diagnostics 设置链路、`pi-1.5.1-session.jsonl` fixture、MessageList/sessions store 改动；补丁 fork 独有面（host 暂停恢复 + message-control）保留本方版本。验证：`npm run typecheck` 三工作区零错、`npx patch-package` 三份补丁全 ✔、冲突标记零残留、工作区干净（2026-12-09 实跑）。**全量测试已实跑（2026-12-10）：backend 124 文件/1290 passed、desktop 140 文件/1742 passed、shared 5 文件/37 passed，全部 `EXIT=0`** |
 | 2026-12-09 | m5 ab181ba ask_user | 选择性嫁接落地 | 三层落地：shared 契约+回执投影、backend 工具+宿主 questions 分支+子代理排除、renderer 提问卡片+MetaGroup 回执+工具摘要+i18n；剥离遥测(stats.percho.org/hb)与交互重载恢复；宿主非法应答对齐上游语义（抛错且保持 pending）；契约守卫三方对齐（UIToolCall.askUser 同步 SPEC.md/percho-ui.d.ts），displayName 运行时集补 ask_user。验证：typecheck 三包零错；新增测试 32/32 过（backend 16 + renderer 16）；shared 37/37、契约守卫 5/5；两包全量套件疑犯 6 例孤立串行全过（并行跑超时抖动定案） |
+
+## 5. §4 收口结论（2026-12-10）
+
+§4 杂项 23 条批量扫描后全部裁决，**无一条需要动手**。
+
+| 提交 | 结论 | 依据 |
+|---|---|---|
+| ci `79758bd` `3723f10` | 不适用 | fork CI 自维护，上游 workflow 不落地 |
+| docs `83f4282` `d841d16` `8d529b1` `3e52244` `fbc05c1` | 不适用 | 微信群二维码 / 术语表 / skills 配置；`fbc05c1` 前提不成立（见下） |
+| chore `80c4a11` `a7cfb3c` | 不适用 | 私密漏洞上报表单、merge 壳 |
+| merge `401f12b` `cbc7caa` `df1accc` | 无改动 | 0 文件 |
+| perf `8a4f43b` 长会话渲染 | **已落地** | 核心随 minimap 同步（`virtual-window` / `row-positions` 等差异 0 行），剩余 3 同源文件是 `DiffFileCard` / `use-sweep-highlight` 边缘件 |
+| perf `f290515` 子代理响应性 | **弃** | 81 文件 / 51 缺失，载体为上游子代理执行器架构 |
+| `d83c2ee` 启动与迁移 | **已落地** | 13 文件同源（splash / updater / AboutPanel / session-workspace / typography） |
+| `b4ca180` 启动呈现 | 不适用 | 上游 splash 用 6 张 PNG 贴图 + 生成脚本，fork 用 CSS |
+| `7b01c82` 存储准备进度 | 不适用 | fork 无「存储准备」阶段（`localAgentStorage` 零命中） |
+| `8603420` 异步协作验证 | 不适用 | 描述的是 fork 没有的「安全边界自动返回报告」行为 |
+| test `3116142` `841028a` `c38cbe7` `0d4a98f` `610381e` | 随特性 | 对应特性均不在 fork |
+
+### 三个必须先验前提再动手的案例
+
+1. **`fbc05c1`（过时文案）**：上游把数据目录迁到 `~/.percho/agent` 后修正了 6 处文案。fork 的 `CONFIG_DIR_NAME=".pi"`，正式目录仍是 `~/.pi/agent`（`dev-agent-dir.ts:4` 注释明写「正式态与 CLI 共享 `~/.pi/agent`」）。照搬会把 6 处**正确**文案改成错误的，让用户去找不存在的目录。
+2. **`b4ca180`（启动呈现）**：上游方案是 6 张 splash PNG + `generate-splash-textures.mjs`。fork 用 `styles/splash.css` 实现同类效果，没有贴图资产。
+3. **`8a4f43b` / `d83c2ee`（大提交）**：分别 60 / 77 文件，按缺失数看像硬骨头；实际核心早已落地，剩余差异是 fork 自有改动。判断依据应为「核心新增文件是否已存在」，而非 `--stat` 的缺失/差异计数。
+
+### 方法论
+
+- `git show <commit>:<path>` 逐文件比对 > `--stat` 统计。
+- 扫描脚本在 Windows 下须用 `~1` 而非 `^`：cmd 会把 `^` 当转义符，`ac5f545^:file` 实际执行成 `ac5f545:file`（读当前提交自身），导致同源判定全部失真。
+- 判定顺序：先查「核心新增文件是否已存在」→ 再查同源/差异 → 最后才看冲突面规模。
+
+## 6. 全清单收口状态（2026-12-10）
+
+| 区块 | 结果 |
+|---|---|
+| §0 SDK 1.7.0 基线 | 已落地（`d6367d1` + 补丁重生成 `79babfb`） |
+| §1 修复簇 23 条 | 落 8 / 弃 12 / 立项 3 |
+| §2 特性簇 | 已落地或放弃 |
+| §3 平行实现区（m6，24 提交） | 全部 keep |
+| m7 压缩策略簇 | 三条立项闭环（`docs/PLAN-m7-compaction-host-policy.md`） |
+| §4 杂项 23 条 | 全部不适用或已落地 |
+| side 分支 `chore/general-optimizations` 7 提交 | 未处理（独立分支，非 main 谱系） |
