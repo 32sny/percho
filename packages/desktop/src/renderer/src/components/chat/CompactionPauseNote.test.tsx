@@ -34,6 +34,20 @@ describe("compaction pause feedback", () => {
 			expect(html).not.toContain("<button");
 		},
 	);
+	it("long error is truncated in the body and kept whole in title", () => {
+		const longError = `${"E".repeat(200)}\nsecond line`;
+		const html = renderToStaticMarkup(
+			<CompactionPauseNote pause={{ reason: "failed", errorMessage: longError }} />,
+		);
+		// 正文只留首行前 120 字符（完整错误体已由压缩失败卡片展示，避免重复撞开常驻布局）
+		// 断言正文时先剥掉 title 属性，否则全文会把计数撑大
+		const body = html.replace(/title="[^"]*"/g, "");
+		expect(body).toContain("E".repeat(120));
+		expect(body).not.toContain("E".repeat(121));
+		// 全文（含第二行）保留在 title，悬停可看
+		expect(html).toMatch(/title="[^"]*second line/);
+	});
+
 	it("provides the same recovery instructions in English", () => {
 		fixture.language = "en";
 		const html = renderToStaticMarkup(<CompactionPauseNote pause={{ reason: "failed" }} />);
