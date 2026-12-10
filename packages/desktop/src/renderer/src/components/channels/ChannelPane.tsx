@@ -11,6 +11,9 @@ import { Tooltip } from "../ui/Tooltip";
  *
  * 与聊天的关系：App 用 `hidden` 保留聊天 DOM（不卸载，滚动位置与草稿不丢），
  * 本组件叠加在它上面。刷新走页面级轮询，由 App 在频道视图激活时驱动。
+ *
+ * 视觉沿用项目规范（docs/ui.md）：不画结构分隔线，靠留白分层；消息是纯文本块，
+ * 不加卡片底/边框（与聊天消息流一致）；输入框复用 Composer 配方。
  */
 export function ChannelPane() {
 	const t = useT();
@@ -22,37 +25,125 @@ export function ChannelPane() {
 	const openTopic = useChannelViewStore((s) => s.openTopic);
 
 	const total = groups.reduce((sum, group) => sum + group.channels.length, 0);
+	const closed = active
+		? (groups.find((group) => group.cwd === active.cwd)?.channels.find((c) => c.topic === active.topic)
+				?.closed ?? false)
+		: false;
 
 	return (
 		<div className="relative flex min-h-0 flex-1 flex-col">
-			<div className="flex shrink-0 items-center gap-3 px-6 py-2.5">
+			<header className="shrink-0 px-6 pt-3 pb-2">
 				{active && (
 					<button
 						type="button"
-						className="rounded-md px-1.5 py-0.5 text-ui-12 text-ink-faint transition-colors hover:bg-hover hover:text-ink-2"
+						className="mb-1.5 rounded-md text-ui-12 text-ink-faint transition-colors hover:text-ink-2"
 						onClick={backToList}
 					>
 						{t("channels.back")}
 					</button>
 				)}
-				<h2 className="text-ui-13 font-medium text-ink-2">
-					{active ? `#${active.topic}` : t("channels.title")}
-				</h2>
-				{/* 频道按项目隔离：标出所属项目，否则跨项目同名频道会分不清 */}
+				<div className="flex items-center gap-2">
+					<h1 className="text-ui-15 font-semibold text-ink">{t("channels.title")}</h1>
+				</div>
 				{active && (
-					<span className="max-w-[260px] truncate text-ui-11 text-ink-faint" title={active.cwd}>
-						{active.projectName}
-					</span>
+					<div className="mt-1 flex items-baseline gap-2">
+						<h2 className="min-w-0 truncate text-ui-13 text-ink-2">#{active.topic}</h2>
+						{closed && (
+							<span className="shrink-0 rounded-md bg-hover px-1.5 py-0.5 text-ui-11 text-ink-faint">
+								{t("channels.closed")}
+							</span>
+						)}
+						<span className="shrink-0 text-ui-11 text-ink-faint">{active.projectName}</span>
+					</div>
 				)}
-			</div>
+				{active && (
+					<p className="mt-0.5 text-ui-11 text-ink-faint">
+						{t("channels.total", { count: messages?.length ?? 0 })}
+					</p>
+				)}
+			</header>
 
-			<div className="min-h-0 flex-1 overflow-y-auto px-3 pb-6 thin-scrollbar">
+			<div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6 thin-scrollbar">
 				{error && <p className="py-2 text-ui-12 text-err">{t("channels.loadFailed")}</p>}
 				{!active && total === 0 && <p className="py-6 text-ui-13 text-ink-faint">{t("channels.empty")}</p>}
 				{!active && total > 0 && <ChannelGroups onOpen={openTopic} />}
 				{active && <ChannelMessages messages={messages} />}
 			</div>
 			{active && <ChannelComposer cwd={active.cwd} topic={active.topic} />}
+		</div>
+	);
+}
+
+function ChannelGroups({ onOpen }: { onOpen: (cwd: string, topic: string) => void }) {
+	const t = useT();
+	const groups = useChannelViewStore((s) => s.groups);
+	return (
+		<div className="flex flex-col gap-5 pt-1">
+			{groups.map((group) => (
+				<section key={group.cwd} className="flex flex-col gap-1">
+					<div className="truncate px-1 text-ui-12 text-ink-faint" title={group.cwd}>
+						{group.projectName}
+					</div>
+					<ul className="flex flex-col">
+						{group.channels.map((channel) => (
+							<li key={`${group.cwd}:${channel.topic}`}>
+								<button
+									type="button"
+									className="flex w-full flex-col gap-0.5 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-hover"
+									onClick={() => void onOpen(group.cwd, channel.topic)}
+								>
+									<div className="flex items-baseline justify-between gap-3">
+										<span className="truncate text-ui-13 text-ink">#{channel.topic}</span>
+										<span className="shrink-0 text-ui-11 text-ink-faint">
+											{channel.closed
+												? t("channels.closed")
+												: t("channels.total", { count: channel.messageCount })}
+										</span>
+									</div>
+									{channel.lastPreview && (
+										<span className="truncate text-ui-12 text-ink-dim">{channel.lastPreview}</span>
+									)}
+								</button>
+							</li>
+						))}
+					</ul>
+				</section>
+			))}
+		</div>
+	);
+}
+
+function ChannelMessages({ messages }: { messages: ChannelMessage[] | null }) {
+	const t = useT();
+	if (!messages || messages.length === 0) {
+		return <p className="py-6 text-ui-13 text-ink-faint">{t("channels.noMessages")}</p>;
+	}
+	return (
+		<div className="flex flex-col gap-6 pt-2">
+			{messages.map((message) => (
+				<article key={message.id} className="flex flex-col gap-1.5">
+					<div className="flex items-baseline gap-2">
+						<span
+							className={
+								message.author === "human"
+									? "text-ui-13 font-medium text-accent"
+									: "text-ui-13 font-medium text-ink-2"
+							}
+						>
+							{message.author}
+						</span>
+						<span className="text-ui-11 text-ink-faint">{message.at}</span>
+						{message.closed && (
+							<span className="rounded-md bg-hover px-1.5 py-0.5 text-ui-11 text-ink-faint">
+								{t("channels.closed")}
+							</span>
+						)}
+					</div>
+					<p className="whitespace-pre-wrap break-words text-ui-14 leading-relaxed text-ink-2 select-text">
+						{message.body}
+					</p>
+				</article>
+			))}
 		</div>
 	);
 }
@@ -119,74 +210,5 @@ function ChannelComposer({ cwd, topic }: { cwd: string; topic: string }) {
 				</div>
 			</div>
 		</div>
-	);
-}
-
-function ChannelGroups({ onOpen }: { onOpen: (cwd: string, topic: string) => void }) {
-	const t = useT();
-	const groups = useChannelViewStore((s) => s.groups);
-	return (
-		<div className="flex flex-col gap-5">
-			{groups.map((group) => (
-				<section key={group.cwd} className="flex flex-col gap-1">
-					<div className="truncate px-1 text-ui-12 text-ink-faint" title={group.cwd}>
-						{group.projectName}
-					</div>
-					<ul className="flex flex-col gap-1">
-						{group.channels.map((channel) => (
-							<li key={`${group.cwd}:${channel.topic}`}>
-								<button
-									type="button"
-									className="flex w-full flex-col gap-1 rounded-lg px-3 py-2 text-left transition-colors hover:bg-hover"
-									onClick={() => void onOpen(group.cwd, channel.topic)}
-								>
-									<div className="flex items-baseline justify-between gap-3">
-										<span className="truncate text-ui-13 text-ink">#{channel.topic}</span>
-										<span className="shrink-0 text-ui-12 text-ink-faint">
-											{channel.closed
-												? t("channels.closed")
-												: `${channel.messageCount} ${t("channels.messages")}`}
-										</span>
-									</div>
-									{channel.lastPreview && (
-										<span className="truncate text-ui-12 text-ink-dim">{channel.lastPreview}</span>
-									)}
-									{channel.lastAt && <span className="text-ui-12 text-ink-faint">{channel.lastAt}</span>}
-								</button>
-							</li>
-						))}
-					</ul>
-				</section>
-			))}
-		</div>
-	);
-}
-
-function ChannelMessages({ messages }: { messages: ChannelMessage[] | null }) {
-	const t = useT();
-	if (!messages || messages.length === 0) {
-		return <p className="py-6 text-ui-13 text-ink-faint">{t("channels.noMessages")}</p>;
-	}
-	return (
-		<ul className="flex flex-col gap-2 py-3">
-			{messages.map((message) => (
-				<li key={message.id} className="rounded-lg px-3 py-2.5 transition-colors hover:bg-hover">
-					<div className="mb-1 flex items-baseline gap-2">
-						<span
-							className={
-								message.author === "human"
-									? "text-ui-12 font-medium text-accent"
-									: "text-ui-12 font-medium text-ink-2"
-							}
-						>
-							{message.author}
-						</span>
-						<span className="text-ui-11 text-ink-faint">{message.at}</span>
-						{message.closed && <span className="text-ui-11 text-ink-faint">{t("channels.closed")}</span>}
-					</div>
-					<p className="whitespace-pre-wrap break-words text-ui-13 text-ink-2 select-text">{message.body}</p>
-				</li>
-			))}
-		</ul>
 	);
 }

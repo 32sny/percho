@@ -222,6 +222,7 @@ export const zh = {
 		empty: "这个项目还没有频道。AI 跳会话协作时会自动创建。",
 		noProject: "请先选择一个项目。",
 		noMessages: "这个频道还没有消息。",
+		total: "共 {count} 条",
 		messages: "条消息",
 		closed: "已关闭",
 		postPlaceholder: "发消息到这个频道（Enter 发送，Shift+Enter 换行）",
