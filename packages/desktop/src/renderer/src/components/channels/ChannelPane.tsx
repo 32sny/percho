@@ -3,17 +3,20 @@ import { useState } from "react";
 import { getPi } from "../../api";
 import { useT } from "../../i18n";
 import { useChannelViewStore } from "../../stores/channel-view";
-import { ArrowUpIcon, ChannelIcon } from "../icons";
+import { ArrowLeftIcon, ArrowUpIcon } from "../icons";
 import { Tooltip } from "../ui/Tooltip";
+import { ChannelAvatar } from "./ChannelAvatar";
+import { ChannelBell } from "./ChannelBell";
 
 /**
- * 频道主区域（对齐上游形态）：占据聊天区位置，跨项目频道列表 ↔ 单个频道的消息流。
+ * 频道主区域（对齐上游 Jaxton07/percho 的 `ChannelView` / `ChannelDirectory` / `ChannelMessageList`）。
  *
- * 与聊天的关系：App 用 `hidden` 保留聊天 DOM（不卸载，滚动位置与草稿不丢），
- * 本组件叠加在它上面。刷新走页面级轮询，由 App 在频道视图激活时驱动。
+ * 结构对照上游：
+ * - 头部：`← 返回会话` 可点返回；标题下是话题与项目
+ * - 频道列表项：铃铛图标 + 话题 + 右侧活动时间；副标题 `项目 · <项目> · N 条`（缩进对齐铃铛）
+ * - 留言：会话发言带头像（`ChannelAvatar` 确定性生成），人类发言右对齐气泡
  *
- * 视觉沿用项目规范（docs/ui.md）：不画结构分隔线，靠留白分层；消息是纯文本块，
- * 不加卡片底/边框（与聊天消息流一致）；输入框复用 Composer 配方。
+ * 刷新走页面级轮询，由 App 在频道视图激活时驱动；不订阅 watcher 事件。
  */
 export function ChannelPane() {
 	const t = useT();
@@ -32,33 +35,35 @@ export function ChannelPane() {
 
 	return (
 		<div className="relative flex min-h-0 flex-1 flex-col">
-			<header className="shrink-0 px-6 pt-3 pb-2">
-				{active && (
+			<header className="shrink-0 px-6 pt-3 pb-1">
+				{active ? (
 					<button
 						type="button"
-						className="mb-1.5 rounded-md text-ui-12 text-ink-faint transition-colors hover:text-ink-2"
+						className="flex items-center gap-1.5 rounded-md text-ui-13 text-ink-2 transition-colors hover:text-ink"
 						onClick={backToList}
 					>
-						{t("channels.back")}
+						<ArrowLeftIcon size={14} />
+						<span>{t("channels.back")}</span>
 					</button>
-				)}
-				<div className="flex items-center gap-2">
+				) : (
 					<h1 className="text-ui-15 font-semibold text-ink">{t("channels.title")}</h1>
-				</div>
+				)}
 				{active && (
-					<div className="mt-1 flex items-baseline gap-2">
-						<h2 className="min-w-0 truncate text-ui-13 text-ink-2">#{active.topic}</h2>
+					<div className="mt-2 flex items-baseline gap-2">
+						<h1 className="min-w-0 truncate text-ui-15 font-semibold text-ink">#{active.topic}</h1>
 						{closed && (
 							<span className="shrink-0 rounded-md bg-hover px-1.5 py-0.5 text-ui-11 text-ink-faint">
 								{t("channels.closed")}
 							</span>
 						)}
-						<span className="shrink-0 text-ui-11 text-ink-faint">{active.projectName}</span>
 					</div>
 				)}
 				{active && (
 					<p className="mt-0.5 text-ui-11 text-ink-faint">
-						{t("channels.total", { count: messages?.length ?? 0 })}
+						{t("channels.subtitle", {
+							project: active.projectName,
+							count: messages?.length ?? 0,
+						})}
 					</p>
 				)}
 			</header>
@@ -67,114 +72,117 @@ export function ChannelPane() {
 				{error && <p className="py-2 text-ui-12 text-err">{t("channels.loadFailed")}</p>}
 				{!active && total === 0 && <p className="py-6 text-ui-13 text-ink-faint">{t("channels.empty")}</p>}
 				{!active && total > 0 && <ChannelGroups onOpen={openTopic} />}
-				{active && <ChannelMessages messages={messages} />}
+				{active && <ChannelMessages messages={messages} environment={active.cwd} />}
 			</div>
 			{active && <ChannelComposer cwd={active.cwd} topic={active.topic} />}
 		</div>
 	);
 }
 
-/** 频道最后活动时间的短格式：`2026-12-10 15:44:54` → `12-10`；旧格式只有时刻则原样 */
-function shortDate(at: string | null): string {
-	if (!at) return "";
-	const full = /(\d{4})-(\d{2})-(\d{2})/.exec(at);
-	if (full) return `${full[2]}-${full[3]}`;
-	return at.slice(0, 5);
-}
-
+/** 频道列表：铃铛 + 话题 + 活动时间，副标题 `项目 · 项目名 · N 条`（`pl-6` 对齐铃铛后的正文） */
 function ChannelGroups({ onOpen }: { onOpen: (cwd: string, topic: string) => void }) {
 	const t = useT();
 	const groups = useChannelViewStore((s) => s.groups);
 	return (
-		<div className="flex flex-col gap-5 pt-1">
+		<div className="flex flex-col gap-4 pt-2">
 			{groups.map((group) => (
-				<section key={group.cwd} className="flex flex-col gap-1">
-					<div className="truncate px-1 text-ui-12 text-ink-faint" title={group.cwd}>
+				<section key={group.cwd} className="flex flex-col gap-0.5">
+					<div className="truncate px-2 text-ui-11 text-ink-faint" title={group.cwd}>
 						{group.projectName}
 					</div>
-					<ul className="flex flex-col">
-						{group.channels.map((channel) => (
-							<li key={`${group.cwd}:${channel.topic}`}>
-								<button
-									type="button"
-									className="flex w-full items-start gap-2.5 rounded-lg px-2 py-2 text-left transition-colors hover:bg-hover"
-									onClick={() => void onOpen(group.cwd, channel.topic)}
-								>
-									<span
-										className="mt-0.5 grid h-4 w-4 shrink-0 place-items-center text-ink-faint"
-										aria-hidden="true"
-									>
-										<ChannelIcon size={13} />
-									</span>
-									<span className="flex min-w-0 flex-1 flex-col gap-0.5">
-										<span className="flex items-baseline justify-between gap-3">
-											<span className="truncate text-ui-13 text-ink">{channel.topic}</span>
-											<span className="shrink-0 text-ui-11 text-ink-faint">{shortDate(channel.lastAt)}</span>
-										</span>
-										<span className="truncate text-ui-11 text-ink-faint">
-											{channel.closed
-												? t("channels.closed")
-												: t("channels.subtitle", { project: group.projectName, count: channel.messageCount })}
-										</span>
-									</span>
-								</button>
-							</li>
-						))}
-					</ul>
+					{group.channels.map((channel) => (
+						<button
+							key={`${group.cwd}:${channel.topic}`}
+							type="button"
+							className="w-full rounded-lg px-2 py-2 text-left transition-colors hover:bg-hover"
+							onClick={() => void onOpen(group.cwd, channel.topic)}
+						>
+							<div className="flex items-center gap-2 text-ui-13 text-ink-2">
+								<ChannelBell />
+								<span className="min-w-0 flex-1 truncate">{channel.topic}</span>
+								{channel.lastAt && (
+									<span className="shrink-0 text-ui-11 text-ink-faint">{activityTime(channel.lastAt)}</span>
+								)}
+							</div>
+							<div className="truncate pl-6 text-ui-11 text-ink-faint">
+								{t("channels.subtitle", {
+									project: group.projectName,
+									count: channel.messageCount,
+								})}
+							</div>
+						</button>
+					))}
 				</section>
 			))}
 		</div>
 	);
 }
 
-function ChannelMessages({ messages }: { messages: ChannelMessage[] | null }) {
+/**
+ * 留言列表（对齐上游）：会话发言带头像靠左，人类发言右对齐气泡。
+ * 头像由 `[environment, sender]` 确定性生成，同一发言人在换会话/重启后仍是同一张脸。
+ */
+function ChannelMessages({
+	messages,
+	environment,
+}: {
+	messages: ChannelMessage[] | null;
+	environment: string;
+}) {
 	const t = useT();
 	if (!messages || messages.length === 0) {
 		return <p className="py-6 text-ui-13 text-ink-faint">{t("channels.noMessages")}</p>;
 	}
 	return (
-		<div className="flex flex-col gap-6 pt-2">
-			{messages.map((message) => {
-				// 人类发言靠右并带气泡底：与聊天里「自己说的话」一致，一眼区分「我说的」和「会话说的」
-				const isHuman = message.author === "human";
-				return (
-					<article
-						key={message.id}
-						className={`flex flex-col gap-1.5 ${isHuman ? "items-end" : "items-stretch"}`}
-					>
-						<div className="flex items-baseline gap-2">
-							<span
-								className={
-									isHuman ? "text-ui-13 font-medium text-accent" : "text-ui-13 font-medium text-ink-2"
-								}
-							>
-								{message.author}
-							</span>
-							<span className="text-ui-11 text-ink-faint">{message.at}</span>
-							{message.closed && (
-								<span className="rounded-md bg-hover px-1.5 py-0.5 text-ui-11 text-ink-faint">
-									{t("channels.closed")}
-								</span>
-							)}
+		<div className="flex flex-col pt-2">
+			{messages.map((message) =>
+				message.author === "human" ? (
+					<article key={message.id} className="mb-6 flex justify-end">
+						<div className="max-w-[80%]">
+							<div className="mb-1 flex flex-wrap justify-end gap-x-2 text-ui-11 text-ink-faint">
+								<span>{t("channels.you")}</span>
+								<time>{message.at}</time>
+							</div>
+							<p className="select-text whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-user-bubble px-4 py-2.5 text-ui-15 leading-[1.7] text-ink shadow-soft">
+								{message.body}
+							</p>
 						</div>
-						<p
-							className={
-								isHuman
-									? "max-w-[85%] whitespace-pre-wrap break-words rounded-2xl bg-hover px-3.5 py-2 text-ui-14 leading-relaxed text-ink select-text"
-									: "whitespace-pre-wrap break-words text-ui-14 leading-relaxed text-ink-2 select-text"
-							}
-						>
-							{message.body}
-						</p>
 					</article>
-				);
-			})}
+				) : (
+					<article key={message.id} className="mb-6 flex items-start gap-3">
+						<ChannelAvatar environment={environment} sender={message.author} />
+						<div className="min-w-0 flex-1">
+							<div className="mb-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+								<span className="text-ui-13 font-medium text-ink-2">{message.author}</span>
+								<time className="text-ui-11 text-ink-faint">{message.at}</time>
+								{message.closed && (
+									<span className="rounded-md bg-hover px-1.5 py-0.5 text-ui-11 text-ink-faint">
+										{t("channels.closed")}
+									</span>
+								)}
+							</div>
+							<p className="select-text whitespace-pre-wrap break-words text-ui-14 leading-relaxed text-ink-2">
+								{message.body}
+							</p>
+						</div>
+					</article>
+				),
+			)}
 		</div>
 	);
 }
 
+/** 活动时间：今天显示时刻，其他显示月/日（与上游 `activityTime` 同规则） */
+function activityTime(at: string): string {
+	const date = new Date(at);
+	if (Number.isNaN(date.getTime())) return at.slice(0, 5);
+	return date.toDateString() === new Date().toDateString()
+		? date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })
+		: date.toLocaleDateString(undefined, { month: "numeric", day: "numeric" });
+}
+
 /**
- * 发帖输入框（二期）：写入 MESSAGES.md，作者标 `human`。
+ * 发帖输入框：写入 MESSAGES.md，作者标 `human`。
  *
  * 不调 markSelfWrite —— 人类不是「某个会话的 AI 自己写」，所有订阅该频道的会话都该被唤醒；
  * 自写抑制只用于 `channel_post` 工具，防「自订阅频道自 post 自我唤醒」。
@@ -199,7 +207,6 @@ function ChannelComposer({ cwd, topic }: { cwd: string; topic: string }) {
 	};
 
 	// 与聊天输入框同一套设计语言（docs/ui.md）：圆角容器 + 无边框输入 + 32×32 圆形发送钮。
-	// 不画结构分隔线（规范：非必要不画），靠容器自身的 border 与阴影分层。
 	return (
 		<div className="shrink-0 px-6 pb-3">
 			<div className="relative mx-auto max-w-[760px]">

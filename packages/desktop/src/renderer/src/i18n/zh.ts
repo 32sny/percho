@@ -223,6 +223,7 @@ export const zh = {
 		noProject: "请先选择一个项目。",
 		noMessages: "这个频道还没有消息。",
 		subtitle: "项目 · {project} · {count} 条",
+		you: "我",
 		total: "共 {count} 条",
 		messages: "条消息",
 		closed: "已关闭",

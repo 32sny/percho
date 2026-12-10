@@ -261,6 +261,7 @@ export const en: Messages = {
 		noProject: "Select a project first.",
 		noMessages: "No messages in this channel yet.",
 		subtitle: "Project · {project} · {count} messages",
+		you: "You",
 		total: "{count} messages",
 		messages: "messages",
 		closed: "Closed",
