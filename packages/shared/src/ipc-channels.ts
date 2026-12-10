@@ -1,5 +1,5 @@
 import type { ChannelSubscriptionsSnapshot } from "./channel-subscriptions";
-import type { ChannelMessage, ChannelSummary } from "./channel-view";
+import type { ChannelMessage, ChannelProjectGroup, ChannelSummary } from "./channel-view";
 import type { ComposerDocument } from "./composer-document";
 import type {
 	ExtensionDialogRequest,
@@ -379,6 +379,8 @@ export const SETTINGS_CHANNELS = {
 	setChannelWatchEnabled: ch("channelWatch:setEnabled")<{ enabled: boolean }, void>(),
 	/** 频道只读视图（一期）：列表与单个频道的消息，不改任何频道状态 */
 	listChannels: ch("channel:list")<{ cwd: string; subscribedTopics: string[] }, ChannelSummary[]>(),
+	/** 跨项目聚合：一次拉多个项目下的频道，按项目分组返回 */
+	listAllChannels: ch("channel:listAll")<{ cwds: string[] }, ChannelProjectGroup[]>(),
 	getChannelMessages: ch("channel:messages")<{ cwd: string; topic: string }, ChannelMessage[]>(),
 	/** Code Mode 开关与独占模式配置 */
 	getCodemodeConfig: ch("codemode:getConfig")<void, { enabled: boolean; only: boolean }>(),

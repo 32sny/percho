@@ -32,7 +32,6 @@ import {
 	syncActiveSession,
 } from "./stores/channel-subscriptions";
 import { useChannelViewStore } from "./stores/channel-view";
-import { useProjectsStore } from "./stores/projects";
 import { restoreSessionWorkspace } from "./stores/session-workspace-restore";
 import { useSessionsStore } from "./stores/sessions";
 import { useHasParentRelation } from "./stores/subagent-return";
@@ -73,11 +72,6 @@ export default function App() {
 	// 频道视图（侧栏分组 + 主区域切换）：只在激活时轮询，回到聊天即停
 	const channelView = useChannelViewStore((s) => s.view);
 	const refreshChannels = useChannelViewStore((s) => s.refresh);
-	const syncChannelProject = useChannelViewStore((s) => s.syncProject);
-	const selectedCwd = useProjectsStore((s) => s.selectedCwd);
-	useEffect(() => {
-		syncChannelProject(selectedCwd);
-	}, [selectedCwd, syncChannelProject]);
 	useEffect(() => {
 		if (channelView !== "channels") return;
 		const timer = setInterval(() => void refreshChannels(), 2000);

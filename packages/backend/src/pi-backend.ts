@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync, lstatSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import type { Model, ThinkingLevel } from "@earendil-works/pi-ai";
 import { getSupportedThinkingLevels } from "@earendil-works/pi-ai";
 import {
@@ -28,6 +28,7 @@ import type {
 	ChangePendingMessageRequest,
 	ChangePendingMessageResult,
 	ChannelMessage,
+	ChannelProjectGroup,
 	ChannelSubscriptionsSnapshot,
 	ChannelSummary,
 	ComposerDocument,
@@ -2682,6 +2683,17 @@ export class PiBackend {
 	/** 频道只读视图（一期）：列表与单个频道的消息，不改任何频道状态 */
 	listChannels(cwd: string, subscribedTopics: string[]): Promise<ChannelSummary[]> {
 		return listChannels(cwd, subscribedTopics);
+	}
+
+	/** 跨项目聚合：一次拉多个项目的频道，按项目分组返回（无频道的项目不出现） */
+	async listAllChannels(cwds: string[]): Promise<ChannelProjectGroup[]> {
+		const out: ChannelProjectGroup[] = [];
+		for (const cwd of cwds) {
+			const channels = await listChannels(cwd, []);
+			if (channels.length === 0) continue;
+			out.push({ cwd, projectName: basename(cwd) || cwd, channels });
+		}
+		return out;
 	}
 
 	getChannelMessages(cwd: string, topic: string): Promise<ChannelMessage[]> {

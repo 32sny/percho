@@ -25,6 +25,16 @@ export interface ChannelSummary {
 	subscribed: boolean;
 }
 
+/** 按项目分组的频道（跨项目聚合视图：频道按项目隔离，需要标出所属项目） */
+export interface ChannelProjectGroup {
+	/** 项目根目录（绝对路径） */
+	cwd: string;
+	/** 项目名（cwd 的最后一段，用于展示） */
+	projectName: string;
+	/** 该项目下的频道（无频道的项目不出现在结果里） */
+	channels: ChannelSummary[];
+}
+
 /** 频道内的一条消息 */
 export interface ChannelMessage {
 	/** 稳定 id：`<topic>#<序号>`（从 0 递增，仅用于列表 key） */

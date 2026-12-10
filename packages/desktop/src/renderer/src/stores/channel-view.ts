@@ -1,4 +1,4 @@
-import type { ChannelMessage, ChannelSummary } from "@percho/shared";
+import type { ChannelMessage, ChannelProjectGroup } from "@percho/shared";
 import { create } from "zustand";
 import { getPi } from "../api";
 import { useProjectsStore } from "./projects";
@@ -9,44 +9,55 @@ import { useProjectsStore } from "./projects";
  * 只读：不改任何频道状态，也不参与唤醒。数据来自 backend 解析 MESSAGES.md，
  * 与 `channel-subscriptions`（订阅状态、驱动聊天胶囊）是两条独立来源。
  *
- * 刷新策略：页面级轮询（决策 3）——侧栏分组常驻时每 2s 调一次 `refresh()`。
- * 不走 watcher 事件，因为 watcher 生命周期服务于唤醒机制，为 UI 刷新去动它风险不对等。
+ * **跨项目聚合**：频道按项目隔离（`<cwd>/.local/agent-work/channel/`），但用户在侧栏看到的
+ * 是所有已知项目的频道（按项目分组）。cwd 列表 = 会话目录里的 cwd ∪ 手动添加的项目。
  *
- * 一期不接订阅状态：`subscribedTopics` 传空数组，界面因此不显示订阅标记（宁可不说，也不说错）。
+ * 刷新策略：页面级轮询（决策 3）——频道视图激活时每 2s 调一次 `refresh()`。
+ * 不走 watcher 事件，因为 watcher 生命周期服务于唤醒机制，为 UI 刷新去动它风险不对等。
  */
 type ChannelView = "chat" | "channels";
 
+/** 当前打开的频道：带 cwd，因为频道属于具体项目 */
+export interface ActiveChannel {
+	cwd: string;
+	topic: string;
+	projectName: string;
+}
+
 interface ChannelViewState {
-	/** 主区域当前显示聊天还是频道 */
 	view: ChannelView;
-	/** 频道按项目隔离；跟随侧栏选中项目 */
-	cwd: string | null;
-	channels: ChannelSummary[];
-	/** 当前展开频道的消息；null = 停在列表 */
+	groups: ChannelProjectGroup[];
 	messages: ChannelMessage[] | null;
-	activeTopic: string | null;
+	active: ActiveChannel | null;
 	loading: boolean;
 	error: string | null;
 
 	setView: (view: ChannelView) => void;
-	/** 项目切换时同步 cwd 并重拉列表 */
-	syncProject: (cwd: string | null) => void;
 	refresh: () => Promise<void>;
-	openTopic: (topic: string) => Promise<void>;
+	openTopic: (cwd: string, topic: string) => Promise<void>;
 	backToList: () => void;
 }
 
 const EMPTY = {
-	channels: [] as ChannelSummary[],
+	groups: [] as ChannelProjectGroup[],
 	messages: null as ChannelMessage[] | null,
-	activeTopic: null as string | null,
+	active: null as ActiveChannel | null,
 	loading: false,
 	error: null as string | null,
 };
 
+/** 已知项目的 cwd：会话目录里的 cwd + 手动添加的项目，去重 */
+function knownProjectCwds(): string[] {
+	const { allSessions, addedProjects } = useProjectsStore.getState();
+	const cwds = new Set<string>(addedProjects);
+	for (const session of allSessions) {
+		if (session.cwd) cwds.add(session.cwd);
+	}
+	return [...cwds];
+}
+
 export const useChannelViewStore = create<ChannelViewState>((set, get) => ({
 	view: "chat",
-	cwd: null,
 	...EMPTY,
 
 	setView: (view) => {
@@ -54,34 +65,29 @@ export const useChannelViewStore = create<ChannelViewState>((set, get) => ({
 		if (view === "channels") void get().refresh();
 	},
 
-	syncProject: (cwd) => {
-		if (get().cwd === cwd) return;
-		// 换项目 = 旧频道的消息不再有意义，回到列表并重拉
-		set({ cwd, ...EMPTY });
-		void get().refresh();
-	},
-
 	refresh: async () => {
-		const { cwd, activeTopic } = get();
-		if (!cwd) {
-			set({ channels: [] });
+		const { active } = get();
+		const cwds = knownProjectCwds();
+		if (cwds.length === 0) {
+			set({ groups: [] });
 			return;
 		}
 		set({ loading: true });
 		try {
-			const channels = await getPi().listChannels({ cwd, subscribedTopics: [] });
+			const groups = await getPi().listAllChannels({ cwds });
 			// 列表刷新后，若正停在某个频道，顺带刷新它的消息（同一个轮询节拍）
-			const messages = activeTopic ? await getPi().getChannelMessages({ cwd, topic: activeTopic }) : null;
-			set({ channels, messages, loading: false, error: null });
+			const messages = active
+				? await getPi().getChannelMessages({ cwd: active.cwd, topic: active.topic })
+				: null;
+			set({ groups, messages, loading: false, error: null });
 		} catch (error) {
 			set({ loading: false, error: error instanceof Error ? error.message : String(error) });
 		}
 	},
 
-	openTopic: async (topic) => {
-		const { cwd } = get();
-		if (!cwd) return;
-		set({ view: "channels", activeTopic: topic, messages: [], loading: true });
+	openTopic: async (cwd, topic) => {
+		const projectName = cwd.split(/[\\/]/).filter(Boolean).at(-1) ?? cwd;
+		set({ view: "channels", active: { cwd, topic, projectName }, messages: [], loading: true });
 		try {
 			const messages = await getPi().getChannelMessages({ cwd, topic });
 			set({ messages, loading: false, error: null });
@@ -90,10 +96,5 @@ export const useChannelViewStore = create<ChannelViewState>((set, get) => ({
 		}
 	},
 
-	backToList: () => set({ activeTopic: null, messages: null }),
+	backToList: () => set({ active: null, messages: null }),
 }));
-
-/** 侧栏与主区域共用的「当前项目」：跟随 projects store 的选中项 */
-export function selectedProjectCwd(): string | null {
-	return useProjectsStore.getState().selectedCwd;
-}
