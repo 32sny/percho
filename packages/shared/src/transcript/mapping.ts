@@ -112,6 +112,7 @@ export function messagesToUIMessages(
 			output: tool.output,
 			...(tool.diff ? { diff: tool.diff } : {}),
 			...(tool.askUser ? { askUser: tool.askUser } : {}),
+			...(tool.chart ? { chart: tool.chart } : {}),
 			...(tool.endedAt !== undefined ? { endedAt: tool.endedAt } : {}),
 			state: tool.isError ? "error" : "done",
 		}));

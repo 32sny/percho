@@ -34,6 +34,7 @@ interface UIToolCall {
 	diff?: string;     // edit成功后的unified patch（可选）
 	endedAt?: number;  // 执行结束时间戳（可选）
 	askUser?: AskUserReceipt;  // ask_user成功后的问答回执（可选）
+	chart?: ChartResult;      // show_chart成功后的图表规格（可选；失败时不存在）
 }
 
 interface SubagentRunSummary {

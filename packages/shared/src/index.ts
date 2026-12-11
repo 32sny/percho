@@ -1,6 +1,7 @@
 export * from "./ask-user";
 export * from "./channel-subscriptions";
 export * from "./channel-view";
+export * from "./chart";
 export * from "./composer-document";
 export * from "./desktop-tray";
 export * from "./errors";

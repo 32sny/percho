@@ -35,6 +35,11 @@ function placeholderImages(images: unknown): { data: string; mimeType: string }[
 function sanitizeDetails(details: unknown): unknown {
 	if (!details || typeof details !== "object") return details;
 	const d = details as Record<string, unknown>;
+	// 图表规格含完整数据集，不下发到 LAN 观察端（体积 + 无渲染能力）
+	if ("chart" in d) {
+		const { chart: _chart, ...rest } = d;
+		return sanitizeDetails(rest);
+	}
 	let out: Record<string, unknown> | null = null;
 	const set = (key: string, value: unknown) => {
 		if (!out) out = { ...d };

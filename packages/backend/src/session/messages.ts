@@ -14,6 +14,7 @@ import {
 	parseSubagentNotification,
 	previewExcerpt,
 	readAskUserReceipt,
+	readChartDetails,
 	readComposerDocument,
 	type SessionMessage,
 	type SessionNavigationEntry,
@@ -506,6 +507,12 @@ export function toSessionMessages(rawMessages: readonly unknown[]): SessionMessa
 					delete tool.askUser;
 					const receipt = !tool.isError ? readAskUserReceipt(raw.details) : null;
 					if (receipt) tool.askUser = receipt;
+				}
+				// show_chart：白名单校验后的图表规格进 SessionToolCall.chart（MetaGroup 直接渲染卡片）
+				if (tool.name === "show_chart" && !tool.isError) {
+					delete tool.chart;
+					const chart = readChartDetails(raw.details);
+					if (chart) tool.chart = chart;
 				}
 				// show_image：图片从 details 提取为独立图片消息（紧随其 assistant 消息之后）
 				if (tool.name === "show_image" && !tool.isError) {

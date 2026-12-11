@@ -8,6 +8,7 @@ import { ExpandArrowIcon } from "../icons";
 import { DeferredDetails } from "../ui/DeferredDetails";
 import { SelectableText } from "../ui/SelectableText";
 import { AskUserReceiptView } from "./AskUserReceiptView";
+import { ChartCard } from "./chart/ChartCard";
 import { summaryLabel } from "./meta-summary-label";
 import { type LivePreviewItem, PreviewTicker } from "./PreviewTicker";
 import { ToolCallCard } from "./ToolCallCard";
@@ -132,6 +133,20 @@ export const MetaGroup = memo(function MetaGroup({
 			tool.askUser ? [<AskUserReceiptView key={`receipt:${tool.key}`} receipt={tool.askUser} />] : [],
 		),
 	);
+	// 图表卡片：只画「成功结束」的 show_chart；ended 但没规格说明被拒/无数据，给错误位
+	// （running 态不画，避免卡片在参数不全时闪）
+	const charts = items.flatMap((item) =>
+		item.tools.flatMap((tool) => {
+			if (tool.name !== "show_chart" || tool.state !== "done") return [];
+			return tool.chart
+				? [<ChartCard key={`chart:${tool.key}`} chart={tool.chart} />]
+				: [
+						<p key={`chart-error:${tool.key}`} className="text-ui-12 text-ink-faint">
+							{t("tool.chart.displayError")}
+						</p>,
+					];
+		}),
+	);
 	// orb 状态（名字是包的渲染器名，与我们的语义不同名）：
 	// tool 运行中 → connecting（星座连线 + 信号跑边）
 	// 纯 thinking → working（粒子轨道，转速更快）
@@ -181,6 +196,7 @@ export const MetaGroup = memo(function MetaGroup({
 			<div className="-mb-4 flex flex-col gap-1.5">
 				{content()}
 				{receipts}
+				{charts}
 			</div>
 		);
 	}
@@ -248,6 +264,7 @@ export const MetaGroup = memo(function MetaGroup({
 				{content}
 			</DeferredDetails>
 			{receipts.length > 0 && <div className="mt-1.5 flex flex-col gap-3">{receipts}</div>}
+			{charts.length > 0 && <div className="mt-1.5 flex flex-col gap-3">{charts}</div>}
 		</div>
 	);
 }, metaGroupPropsEqual);

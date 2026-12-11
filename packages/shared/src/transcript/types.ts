@@ -127,9 +127,13 @@ export interface CompactionUiState {
 }
 
 /** 工具调用卡片状态 */
+import type { ChartResult } from "../chart";
+
 export interface UIToolCall {
 	/** ask_user 成功结束时的问答回执（聊天记录在工具组下方显示） */
 	askUser?: AskUserReceipt;
+	/** show_chart 的成功结果（MetaGroup 直接渲染图表卡片） */
+	chart?: ChartResult;
 	/** 本地稳定标识（React key 用）：创建时分配，不随 toolcall_end 改写（id 会从 "" 翻转为真实 id） */
 	key: string;
 	id: string;

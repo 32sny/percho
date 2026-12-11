@@ -93,6 +93,17 @@
 - markstream/Monaco/Mermaid 的接入限制先查 `Markdown.tsx`、`MermaidBlock.tsx` 与现有测试；不要复制库内部实现。
 - Monaco 只读代码块仍可能启动语言服务。`monaco-contribs.ts` 必须为 JSON、CSS/SCSS/LESS、HTML/Handlebars/Razor 与 JS/TS 分配对应语言 Worker，不能用 editor Worker 代替已注册的语言服务；Worker 使用 Vite `?worker` 导入。
 
+## 聊天内图表（ECharts）
+
+- **只画成功结束的 `show_chart`**：`state === "done"` 且有 `chart` 才渲染卡片；running 态不画（避免参数不全时闪）；
+  done 但无规格 → 显示「图表暂时无法显示」。卡片在**折叠之外**，不能因为详情折叠就看不到图。
+- **数据来自白名单校验**：`shared/chart.ts` 只认四种图与受限字段（模型输出属不可信输入，不接受原生 ECharts option）。
+- **echarts 懒加载**：`chart-loader.ts` 动态 import，首屏不带；渲染失败退化为错误位而不是白屏。
+- **失败要清旧图**：同一 toolCallId 后续失败/规格非法时必须**移除**之前的成功图表（reducer `withChartPatch`）。
+- **三处投影齐备**：`tool_execution_end`（正常路径）、`message_start(toolResult)`（事件丢失兜底）、`turn_end`（终态补齐）。
+- **不下发到 LAN 观察端**：`lan/sanitize.ts` 剥掉 `chart` 字段（体积大且对端无渲染能力）。
+- 未采用上游的「活动状态行」（`activity-status` 层）：fork 没有那套 `message.activity.*`，图表状态复用现有工具状态文案。
+
 ## 会话归档
 
 - **归档是视图状态，不是删除**：只影响侧栏归组与默认可见性；会话仍可打开、可搜索、可取消归档。

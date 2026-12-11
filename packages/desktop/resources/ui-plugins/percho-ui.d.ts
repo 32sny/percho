@@ -126,6 +126,15 @@ declare module "@percho/plugin-api" {
 		diff?: string;
 		endedAt?: number;
 		askUser?: AskUserReceipt;
+		/** show_chart 成功后的图表规格（已过白名单校验；失败/非法时不带该字段） */
+		chart?: ChartResult;
+	}
+
+	/** show_chart 的图表结果（白名单子集；完整定义见 @percho/shared chart.ts） */
+	export interface ChartResult {
+		version: 1;
+		option: Record<string, unknown>;
+		palette: string;
 	}
 
 	export type SubagentRunStatus = "running" | "queued" | "done" | "error" | "aborted";

@@ -258,6 +258,8 @@ export interface SessionStats {
 }
 
 /** 历史会话中的一次工具调用（渲染用） */
+import type { ChartResult } from "./chart";
+
 export interface SessionToolCall {
 	id: string;
 	name: string;
@@ -267,6 +269,8 @@ export interface SessionToolCall {
 	output: string;
 	/** unified patch（仅 edit 工具成功时从 toolResult.details.patch 提取；历史回放 diff 侧栏用） */
 	diff?: string;
+	/** show_chart 工具的成功结果（白名单校验后的图表规格） */
+	chart?: ChartResult;
 	/** ask_user 成功结束时的问答回执（聊天记录在工具组下方显示） */
 	askUser?: AskUserReceipt;
 	/** 工具执行结束时刻（jsonl toolResult entry 的 timestamp；历史回放轮次计时用） */

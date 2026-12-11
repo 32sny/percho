@@ -1,4 +1,5 @@
 import { ASK_USER_TOOL_NAME, readAskUserReceipt } from "../ask-user";
+import { readChartDetails } from "../chart";
 import { composerDocumentText, readComposerDocument } from "../composer-document";
 import { buildStreamGuardUiError, type UiError } from "../errors";
 import { modelGenerationStats } from "../model-generation";
@@ -159,6 +160,23 @@ function applyPerchoSubagentNotificationToState(
 }
 
 /** 按 toolCallId 定点补丁工具条目（无命中原样返回） */
+/**
+ * 从一条 toolResult 推出图表投影：`chart` 为 null 表示「要清掉旧图表」（失败或规格非法）。
+ * 非 show_chart 返回 null（不动）。
+ */
+function chartPatchFrom(result: unknown): { id: string; chart: unknown | null } | null {
+	if (!result || typeof result !== "object") return null;
+	const raw = result as { toolCallId?: unknown; toolName?: unknown; isError?: unknown; details?: unknown };
+	if (raw.toolName !== "show_chart" || typeof raw.toolCallId !== "string") return null;
+	return { id: raw.toolCallId, chart: raw.isError === false ? readChartDetails(raw.details) : null };
+}
+
+/** 把图表投影落到工具上：成功写 chart，失败/非法清掉旧 chart（不能保留上一次的成功图） */
+function withChartPatch<T extends { chart?: unknown }>(tool: T, chart: unknown | null): T {
+	const { chart: _previous, ...rest } = tool;
+	return (chart ? { ...rest, chart } : rest) as T;
+}
+
 function patchStreamingTool(
 	tools: UIToolCall[],
 	toolCallId: string,
@@ -434,6 +452,22 @@ export function reduceEvent(state: SessionTranscriptState, event: SessionEvent):
 			};
 		}
 		case "message_start": {
+			{
+				// 兜底：tool_execution_end 丢失时，toolResult 消息本身也带 details，据此补/清图表
+				const patch = chartPatchFrom(event.message);
+				if (patch) {
+					const current = state.streaming;
+					if (current) {
+						return {
+							...state,
+							streaming: {
+								...current,
+								tools: patchStreamingTool(current.tools, patch.id, (t) => withChartPatch(t, patch.chart)),
+							},
+						};
+					}
+				}
+			}
 			// 后台子代理完成通知（pi-subagents 的 custom 消息）：不产气泡，只把对应的
 			// running 行收尾成 done/error 并补 token。命中不了就原样返回。
 			if (event.message.role === "custom") {
@@ -667,14 +701,29 @@ export function reduceEvent(state: SessionTranscriptState, event: SessionEvent):
 				event.toolName === ASK_USER_TOOL_NAME && !event.isError
 					? readAskUserReceipt((event.result as { details?: unknown } | undefined)?.details)
 					: null;
-			const tools = patchStreamingTool(streaming.tools, event.toolCallId, (t) => ({
-				...t,
-				state: (event.isError ? "error" : "done") as "error" | "done",
-				// 执行结束时刻（轮次计时 deriveTurnTimings 的结束分量）
-				endedAt: Date.now(),
-				...(editPatch ? { diff: editPatch } : {}),
-				...(askUserReceipt ? { askUser: askUserReceipt } : {}),
-			}));
+			// show_chart → 存白名单校验后的规格；失败/非法要清掉旧图（不能保留上次成功结果）
+			const chartPatch =
+				event.toolName === "show_chart"
+					? chartPatchFrom({
+							toolCallId: event.toolCallId,
+							toolName: event.toolName,
+							isError: event.isError,
+							details: (event.result as { details?: unknown } | undefined)?.details,
+						})
+					: null;
+			const tools = patchStreamingTool(streaming.tools, event.toolCallId, (t) =>
+				withChartPatch(
+					{
+						...t,
+						state: (event.isError ? "error" : "done") as "error" | "done",
+						// 执行结束时刻（轮次计时 deriveTurnTimings 的结束分量）
+						endedAt: Date.now(),
+						...(editPatch ? { diff: editPatch } : {}),
+						...(askUserReceipt ? { askUser: askUserReceipt } : {}),
+					},
+					chartPatch ? chartPatch.chart : null,
+				),
+			);
 			// show_image：图片先入 pendingImages 缓冲，turn_end 固化时排在 assistant 消息之后
 			const shown = event.toolName === "show_image" && !event.isError ? extractShowImage(event.result) : null;
 			return {
@@ -695,7 +744,30 @@ export function reduceEvent(state: SessionTranscriptState, event: SessionEvent):
 		case "auto_retry_end":
 			return { ...state, retrying: null };
 		case "turn_end": {
-			const final = finalizeStreaming({ ...state, phase: "idle" }, event.message);
+			let final = finalizeStreaming({ ...state, phase: "idle" }, event.message);
+			// 终态补齐：tool_call_end 丢了也要按 toolResults 把图表补进已固化的消息
+			const toolResults = (event as { toolResults?: unknown }).toolResults;
+			if (Array.isArray(toolResults) && toolResults.length > 0) {
+				const patches = toolResults
+					.map(chartPatchFrom)
+					.filter((p): p is { id: string; chart: unknown | null } => !!p);
+				if (patches.length > 0) {
+					final = {
+						...final,
+						messages: final.messages.map((message) =>
+							message.kind === "assistant"
+								? {
+										...message,
+										tools: message.tools.map((tool) => {
+											const patch = patches.find((p) => p.id === tool.id);
+											return patch ? withChartPatch(tool, patch.chart) : tool;
+										}),
+									}
+								: message,
+						),
+					};
+				}
+			}
 			// LLM 错误轮：不当场落卡，挂 pending 等 agent_end 的 willRetry 判定（决策 D1：
 			// SDK 每个 retry 轮都发 turn_end(error)，只有最终失败才落卡；判定与 replay 路径
 			// 共用 isLlmErrorRound——live/replay 唯一事实源，llm-errors.ts）

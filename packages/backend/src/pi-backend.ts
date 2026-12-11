@@ -205,6 +205,7 @@ import {
 	reportEvapBatch,
 	writeContextManagerMode,
 } from "./tools/context-evaporation";
+import { makeShowChartTool } from "./tools/show-chart";
 import { makeShowImageTool } from "./tools/show-image";
 import {
 	BackgroundSubagentManager,
@@ -572,6 +573,7 @@ export class PiBackend {
 			tools.push(makeWebFetchTool(typeof webFetch === "object" ? webFetch : undefined));
 		}
 		tools.push(makeShowImageTool());
+		tools.push(makeShowChartTool());
 		tools.push(makeTodoTool());
 		// 内置 ask_user：每会话弹窗宿主按 sessionId 取（取不到 = 非交互会话，工具报错）
 		tools.push(makeAskUserTool((sessionId) => this.registry.get(sessionId)?.dialogs));
