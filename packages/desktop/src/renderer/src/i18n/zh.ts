@@ -257,6 +257,12 @@ export const zh = {
 		send: "发送",
 		loadFailed: "读取频道失败，稍后重试。",
 	},
+	searchDialog: {
+		placeholder: "搜索会话：标题、项目路径或会话 id",
+		hint: "输入关键词开始搜索；Ctrl/⌘+K 随时唤起。",
+		empty: "没有匹配的会话",
+		footer: "↑↓ 选择 · Enter 打开 · Esc 关闭",
+	},
 	permission: {
 		deny: "拒绝",
 		allowAlways: "本项目总是允许",

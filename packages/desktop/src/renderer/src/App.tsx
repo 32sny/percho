@@ -10,6 +10,7 @@ import { SubagentBackButton } from "./components/chat/SubagentBackButton";
 import { TodoPanel } from "./components/chat/TodoPanel";
 import { DiffSidebar } from "./components/diff/DiffSidebar";
 import { GitLens } from "./components/git-lens/GitLens";
+import { SessionSearchDialog } from "./components/search/SessionSearchDialog";
 import { DockSlot } from "./components/session/DockSlot";
 import { SessionRail } from "./components/session/SessionRail";
 import { SessionTabBar } from "./components/session/SessionTabBar";
@@ -68,6 +69,8 @@ export default function App() {
 		return !entry || (entry.messages.length === 0 && !entry.streaming);
 	});
 	const [trustRequests, setTrustRequests] = useState<TrustRequest[]>([]);
+	// 全局会话搜索（Ctrl/⌘+K）：与侧栏内联搜索互补，跨项目按相关度检索
+	const [searchOpen, setSearchOpen] = useState(false);
 
 	// 频道视图（侧栏分组 + 主区域切换）：只在激活时轮询，回到聊天即停
 	const channelView = useChannelViewStore((s) => s.view);
@@ -88,6 +91,17 @@ export default function App() {
 		setTrustRequests((prev) => [...prev, req]);
 	}, []);
 	useSessionEventBridge({ onTrustRequest: pushTrustRequest });
+
+	useEffect(() => {
+		const onKey = (event: KeyboardEvent) => {
+			if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+				event.preventDefault();
+				setSearchOpen((prev) => !prev);
+			}
+		};
+		window.addEventListener("keydown", onKey);
+		return () => window.removeEventListener("keydown", onKey);
+	}, []);
 
 	// 重载 / 新窗口自恢复：门控状态只在 backend 内存，事件又是单向推送。不主动拉一次的话，
 	// 未应答请求会永久留在 inflightByCwd，同 cwd 后续的建会话/开会话全部卡死。
@@ -200,6 +214,7 @@ export default function App() {
 			</div>
 			{/* 悬浮贡献层：内容列之后、设置弹窗之前（z-20 < z-40，插件层永在弹窗之下） */}
 			<RegionHost region={UI_REGIONS.AppOverlay} />
+			<SessionSearchDialog open={searchOpen} onClose={() => setSearchOpen(false)} />
 			<SettingsDialog />
 			<TrustDialog requests={trustRequests} onRespond={respondTrust} />
 			<Toaster />

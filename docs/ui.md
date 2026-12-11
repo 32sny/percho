@@ -93,6 +93,15 @@
 - markstream/Monaco/Mermaid 的接入限制先查 `Markdown.tsx`、`MermaidBlock.tsx` 与现有测试；不要复制库内部实现。
 - Monaco 只读代码块仍可能启动语言服务。`monaco-contribs.ts` 必须为 JSON、CSS/SCSS/LESS、HTML/Handlebars/Razor 与 JS/TS 分配对应语言 Worker，不能用 editor Worker 代替已注册的语言服务；Worker 使用 Vite `?worker` 导入。
 
+## 会话搜索对话框
+
+- **入口**：`Ctrl/⌘+K` 全局切换；与侧栏内联搜索互补——侧栏在分组内逐项过滤，对话框做**跨项目全局检索 + 相关度排序**。
+- **匹配分档**：标题前缀（0）> 标题包含（1）> 项目路径/会话 id 包含（2）；同档按 `modifiedAt` 倒序（刚聊过的在前）。
+- **已移除项目不参与搜索**：与「项目移除只保留隐藏语义」一致（`hiddenProjects` 透传）。
+- **键盘**：↑↓ 循环移动（`moveSelection`，结果变化后自动夹紧索引并 `scrollIntoView`）、Enter 打开、Esc 关闭；打开时自动聚焦输入框。
+- **空态分两种**：未输入 → 提示用法；已输入但无结果 → 「没有匹配的会话」。不要合并成一句，否则用户分不清「没搜到」还是「没开始搜」。
+- 纯逻辑在 `lib/session-search.ts`（有单测），组件只负责取数与渲染。
+
 ## 系统托盘
 
 - **关窗只收起，不退出**：托盘创建成功后 `setCloseToTray(true)`，主窗口 close 拦截为 `hide()`（全平台一致）。

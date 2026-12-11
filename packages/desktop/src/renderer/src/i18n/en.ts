@@ -297,6 +297,12 @@ export const en: Messages = {
 		send: "Send",
 		loadFailed: "Failed to read channels. Try again later.",
 	},
+	searchDialog: {
+		placeholder: "Search sessions: title, project path or session id",
+		hint: "Type to search; press Ctrl/⌘+K anytime.",
+		empty: "No matching sessions",
+		footer: "↑↓ to select · Enter to open · Esc to close",
+	},
 	permission: {
 		deny: "Deny",
 		allowAlways: "Always allow (this project)",
