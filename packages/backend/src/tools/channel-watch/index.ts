@@ -38,6 +38,7 @@ export { makeChannelTools } from "./tools";
 export {
 	createChannel,
 	deleteChannel,
+	isChannelClosed,
 	isSafeTopic,
 	listChannels,
 	parseMessages,

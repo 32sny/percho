@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
 	createChannel,
 	deleteChannel,
+	isChannelClosed,
 	isSafeTopic,
 	listChannels,
 	parseMessages,
@@ -223,5 +224,24 @@ describe("renameChannel", () => {
 		expect((await renameChannel(cwd, "keep", "a/b")).ok).toBe(false);
 		expect((await renameChannel(cwd, "keep", "keep")).ok).toBe(true);
 		expect((await readChannelMessages(cwd, "keep")).map((m) => m.body)).toEqual(["保留"]);
+	});
+});
+
+describe("isChannelClosed", () => {
+	it("最后一条带 [CLOSED] 即视为已归档", async () => {
+		const cwd = makeCwd();
+		writeMessages(cwd, "done", ENTRY("2026-12-17 10:00", "aaaa1111", "收工", true));
+		expect(await isChannelClosed(cwd, "done")).toBe(true);
+	});
+
+	it("进行中的频道与不存在的频道都不算归档", async () => {
+		const cwd = makeCwd();
+		writeMessages(cwd, "live", ENTRY("2026-12-17 10:00", "aaaa1111", "在聊"));
+		expect(await isChannelClosed(cwd, "live")).toBe(false);
+		expect(await isChannelClosed(cwd, "missing")).toBe(false);
+	});
+
+	it("非法 topic 直接返回 false（不穿越到别的目录）", async () => {
+		expect(await isChannelClosed(makeCwd(), "../etc")).toBe(false);
 	});
 });

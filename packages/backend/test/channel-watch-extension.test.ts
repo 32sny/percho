@@ -194,10 +194,10 @@ async function unsubscribe(pi: ReturnType<typeof makeFakePi>, topic: string) {
 }
 
 /** 发消息（经工具 execute 全链路） */
-async function post(pi: ReturnType<typeof makeFakePi>, topic: string, message: string) {
+async function post(pi: ReturnType<typeof makeFakePi>, topic: string, message: string, closed = false) {
 	const tool = pi.tools.find((t) => t.name === "channel_post");
 	if (!tool) throw new Error("channel_post 未注册");
-	return (await tool.execute("tp1", { topic, message })) as {
+	return (await tool.execute("tp1", { topic, message, closed })) as {
 		content: Array<{ type: "text"; text: string }>;
 	};
 }
@@ -330,6 +330,23 @@ describe("extension 全链路", () => {
 		expect(markdown).toContain("· bbbbbbbb");
 		expect(markdown).toContain("A 的发言");
 		expect(markdown).toContain("B 的发言");
+	}, 60_000);
+
+	it("已归档频道只读：关闭后再发被拒，且不追加内容", async () => {
+		const cwd = join(testRoot, "archived-readonly");
+		const { pi } = await wire({ cwd });
+		await subscribe(pi, "room");
+
+		const closing = await post(pi, "room", "任务完结", true);
+		expect(closing.content[0]?.text).toContain("已标记关闭");
+
+		const rejected = await post(pi, "room", "还想再说一句");
+		expect(rejected.content[0]?.text).toContain("已归档");
+
+		// 磁盘上不应出现被拒的那条
+		const markdown = await readFile(messagesFile(cwd, "room"), "utf8");
+		expect(markdown).toContain("任务完结");
+		expect(markdown).not.toContain("还想再说一句");
 	}, 60_000);
 
 	it("自写抑制：本会话 write MESSAGES.md 目标在窗口内不唤醒", async () => {

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { getPi } from "../../api";
 import { useT } from "../../i18n";
 import { useChannelViewStore } from "../../stores/channel-view";
+import { pushToast } from "../../stores/toasts";
 import { ArrowLeftIcon, ArrowUpIcon } from "../icons";
 import { Tooltip } from "../ui/Tooltip";
 import { ChannelAvatar } from "./ChannelAvatar";
@@ -117,7 +118,15 @@ export function ChannelPane() {
 							{t("message.scrollToBottom")}
 						</button>
 					)}
-					<ChannelComposer cwd={active.cwd} topic={active.topic} />
+					{closed ? (
+						<div className="shrink-0 px-6 pb-3">
+							<p className="mx-auto max-w-[760px] rounded-[20px] border-[0.5px] border-border bg-surface px-4 py-3 text-ui-13 text-ink-faint">
+								{t("channels.archivedReadOnly")}
+							</p>
+						</div>
+					) : (
+						<ChannelComposer cwd={active.cwd} topic={active.topic} />
+					)}
 				</>
 			) : (
 				<p className="px-6 py-6 text-ui-13 text-ink-faint">{t("channels.pickHint")}</p>
@@ -220,7 +229,11 @@ function ChannelComposer({ cwd, topic }: { cwd: string; topic: string }) {
 		if (!message || sending) return;
 		setSending(true);
 		try {
-			await getPi().postChannelMessage({ cwd, topic, message });
+			const result = await getPi().postChannelMessage({ cwd, topic, message });
+			if (!result.ok) {
+				pushToast("error", "channels.postFailed");
+				return;
+			}
 			setText("");
 			await refresh();
 		} finally {

@@ -8,6 +8,7 @@ import { channelRoot, ensureAgentWorkInit, topicDir, validateTopic } from "./ini
 import { appendPost, MESSAGES_FILE } from "./post";
 import { buildSubsPayload, restoreSubscriptionState, SUBSCRIPTION_CUSTOM_TYPE } from "./subscriptions";
 import { makeChannelTools } from "./tools";
+import { isChannelClosed } from "./view";
 import { type ChannelWatchEvent, ChannelWatcher, type ChannelWatcherOptions } from "./watcher";
 
 const log = createLogger("channel-watch");
@@ -447,6 +448,13 @@ export function makeChannelWatchExtension(options: ChannelWatchOptions): InlineE
 							return {
 								ok: false,
 								error: "项目未受信任（trusted），频道协作不可用；请在设置中信任本项目后重开会话",
+							};
+						}
+						// 已归档 = 频道完结，不再接受新留言（否则「已归档」只是个标签）
+						if (await isChannelClosed(options.cwd, topic)) {
+							return {
+								ok: false,
+								error: "频道已归档（[CLOSED]），不再接受新留言；如需继续请新建频道",
 							};
 						}
 						try {

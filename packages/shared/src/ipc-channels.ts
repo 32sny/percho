@@ -391,7 +391,10 @@ export const SETTINGS_CHANNELS = {
 	/** 删除频道（删整个目录，不可恢复；renderer 必须先确认） */
 	deleteChannel: ch("channel:delete")<{ cwd: string; topic: string }, { ok: boolean; error?: string }>(),
 	/** 人类发帖：写入 MESSAGES.md（作者标 human），订阅方由 watcher 自然唤醒 */
-	postChannelMessage: ch("channel:post")<{ cwd: string; topic: string; message: string }, void>(),
+	postChannelMessage: ch("channel:post")<
+		{ cwd: string; topic: string; message: string },
+		{ ok: boolean; error?: string }
+	>(),
 	getChannelMessages: ch("channel:messages")<{ cwd: string; topic: string }, ChannelMessage[]>(),
 	/** Code Mode 开关与独占模式配置 */
 	getCodemodeConfig: ch("codemode:getConfig")<void, { enabled: boolean; only: boolean }>(),

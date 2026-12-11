@@ -187,6 +187,7 @@ import {
 	appendPost,
 	createChannel,
 	deleteChannel,
+	isChannelClosed,
 	isSafeTopic,
 	listChannels,
 	makeChannelWatchExtension,
@@ -2739,10 +2740,19 @@ export class PiBackend {
 	/** 人类发帖：写入 MESSAGES.md，作者标 human。
 	 *  不 markSelfWrite：人类不是「某个会话的 AI 自己写」，所有订阅方都该收到唤醒；
 	 *  自写抑制只用于 channel_post 工具，防「自订阅频道自 post 自我唤醒」。 */
-	async postChannelMessage(cwd: string, topic: string, message: string): Promise<void> {
+	async postChannelMessage(
+		cwd: string,
+		topic: string,
+		message: string,
+	): Promise<{ ok: boolean; error?: string }> {
 		const text = message.trim();
-		if (!isSafeTopic(topic) || text.length === 0) return;
+		if (!isSafeTopic(topic) || text.length === 0) return { ok: false, error: "invalid topic or message" };
+		// 已归档 = 频道完结，不再接受新留言
+		if (await isChannelClosed(cwd, topic)) {
+			return { ok: false, error: "channel archived" };
+		}
 		await appendPost(cwd, { topic, message: text, sessionId: "human" });
+		return { ok: true };
 	}
 
 	getCodemodeConfig(): { enabled: boolean; only: boolean } {

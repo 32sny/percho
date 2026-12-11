@@ -211,3 +211,15 @@ export async function renameChannel(
 		return { ok: false, error: error instanceof Error ? error.message : String(error) };
 	}
 }
+
+/**
+ * 频道是否已归档（最后一条消息带 `[CLOSED]`）。
+ *
+ * 归档语义：频道完结，**不再接受新留言**。写入方（工具与人类发帖）都必须先问这里，
+ * 否则「已归档」就只是个标签，与界面上的过滤语义不符。
+ */
+export async function isChannelClosed(cwd: string, topic: string): Promise<boolean> {
+	if (!isSafeTopic(topic)) return false;
+	const messages = await readChannelMessages(cwd, topic);
+	return messages.at(-1)?.closed ?? false;
+}

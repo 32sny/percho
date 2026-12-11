@@ -251,6 +251,8 @@ export const zh = {
 		createPlaceholder: "频道名（字母数字与 - _ .）",
 		createSubmit: "创建",
 		createFailed: "创建失败",
+		archivedReadOnly: "频道已归档，只读；如需继续请新建频道。",
+		postFailed: "发送失败（频道可能已归档）",
 		postPlaceholder: "发消息到这个频道（Enter 发送，Shift+Enter 换行）",
 		send: "发送",
 		loadFailed: "读取频道失败，稍后重试。",

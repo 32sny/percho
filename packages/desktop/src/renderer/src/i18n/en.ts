@@ -291,6 +291,8 @@ export const en: Messages = {
 		createPlaceholder: "Channel name (letters, digits, - _ .)",
 		createSubmit: "Create",
 		createFailed: "Create failed",
+		archivedReadOnly: "This channel is archived and read-only. Create a new channel to continue.",
+		postFailed: "Send failed (the channel may be archived)",
 		postPlaceholder: "Message this channel (Enter to send, Shift+Enter for newline)",
 		send: "Send",
 		loadFailed: "Failed to read channels. Try again later.",
