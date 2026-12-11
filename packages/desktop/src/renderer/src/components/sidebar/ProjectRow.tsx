@@ -1,8 +1,11 @@
 import { useState } from "react";
+import { getPi } from "../../api";
 import { useT } from "../../i18n";
+import { pushToast } from "../../stores/toasts";
 import { CoffeeIcon, EditIcon, FolderIcon, FolderOpenIcon, MoreIcon, PinIcon } from "../icons";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { ContextMenu } from "../ui/ContextMenu";
+import { revealCopy } from "../ui/FilePathMenu";
 import type { MenuAnchor } from "../ui/place-menu";
 import { projectMenuItems } from "./ProjectMenu";
 
@@ -31,9 +34,12 @@ export function ProjectRow({
 	onNewSession,
 	onTogglePin,
 	onRemove,
+	cwd,
 }: {
 	label: string;
 	kind: "daily" | "project";
+	/** 项目目录（给了才出「在文件管理器打开」） */
+	cwd?: string;
 	expanded: boolean;
 	pinned?: boolean;
 	/** 会话总数（只有项目组传）：移除确认文案里的真实条数 */
@@ -47,6 +53,7 @@ export function ProjectRow({
 	onRemove?: () => void;
 }) {
 	const t = useT();
+	const reveal = revealCopy(getPi().platform);
 	const [anchor, setAnchor] = useState<MenuAnchor | null>(null);
 	const [confirming, setConfirming] = useState(false);
 	const togglePin = onTogglePin;
@@ -109,6 +116,14 @@ export function ProjectRow({
 					items={projectMenuItems(t, {
 						pinned,
 						onTogglePin: togglePin,
+						onReveal: cwd
+							? () => {
+									void getPi()
+										.openPath({ target: cwd, cwd: null })
+										.catch(() => pushToast("error", reveal.failed));
+								}
+							: undefined,
+						revealLabel: cwd ? reveal.label : undefined,
 						onRemove: remove ? () => setConfirming(true) : undefined,
 					})}
 					onClose={() => setAnchor(null)}

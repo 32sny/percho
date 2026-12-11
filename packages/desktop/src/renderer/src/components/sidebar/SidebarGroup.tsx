@@ -62,6 +62,7 @@ export function SidebarGroup({
 				onNewSession={openNewSession}
 				onTogglePin={onTogglePin ? () => onTogglePin(group.cwd) : undefined}
 				onRemove={onRemove}
+				cwd={group.kind === "project" ? group.cwd : undefined}
 			/>
 			<div
 				data-sidebar-group-content={expanded ? "expanded" : "collapsed"}
