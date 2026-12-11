@@ -35,10 +35,13 @@ async function main() {
   // 3) 真实请求（假 key 会 401/403，重点看请求发到哪个端点 + 错误形态）
   console.log("== 3) 假 key 真实请求（观测端点与错误） ==");
   try {
-    const model = runtime.getModel("google-vertex", avail2[0].id);
+    const first2 = avail2[0];
+    if (!first2) throw new Error("google-vertex: no available models");
+    const model = runtime.getModel("google-vertex", first2.id);
+    if (!model) throw new Error("google-vertex: model not found");
     const stream = runtime.stream(model, {
       systemPrompt: "",
-      messages: [{ role: "user", content: "hi" }],
+      messages: [{ role: "user", content: [{ type: "text", text: "hi" }], timestamp: Date.now() }],
     });
     for await (const ev of stream) {
       if (ev.type === "error") {
@@ -99,10 +102,13 @@ async function main() {
   console.log("== 6) ADC 假凭据真实请求（观测端点与错误形态） ==");
   try {
     const avail3 = await runtime3.getAvailable("google-vertex");
-    const model = runtime3.getModel("google-vertex", avail3[0].id);
+    const first3 = avail3[0];
+    if (!first3) throw new Error("google-vertex(project3): no available models");
+    const model = runtime3.getModel("google-vertex", first3.id);
+    if (!model) throw new Error("google-vertex(project3): model not found");
     const stream = runtime3.stream(model, {
       systemPrompt: "",
-      messages: [{ role: "user", content: "hi" }],
+      messages: [{ role: "user", content: [{ type: "text", text: "hi" }], timestamp: Date.now() }],
     });
     for await (const ev of stream) {
       if (ev.type === "error") {
@@ -119,10 +125,13 @@ async function main() {
   const runtime4 = await ModelRuntime.create({ allowModelNetwork: false, refreshOnCreate: false, authPath });
   try {
     const avail4 = await runtime4.getAvailable("google");
-    const model = runtime4.getModel("google", avail4[0].id);
+    const first4 = avail4[0];
+    if (!first4) throw new Error("google: no available models");
+    const model = runtime4.getModel("google", first4.id);
+    if (!model) throw new Error("google: model not found");
     const stream = runtime4.stream(model, {
       systemPrompt: "",
-      messages: [{ role: "user", content: "hi" }],
+      messages: [{ role: "user", content: [{ type: "text", text: "hi" }], timestamp: Date.now() }],
     });
     for await (const ev of stream) {
       if (ev.type === "error") {

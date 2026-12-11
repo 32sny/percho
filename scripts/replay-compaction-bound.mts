@@ -30,6 +30,7 @@ function parseArgs(): Record<string, string | boolean | undefined> {
 	const out: Record<string, string | boolean | undefined> = {};
 	for (let i = 2; i < process.argv.length; i++) {
 		const a = process.argv[i];
+		if (a === undefined) continue;
 		if (!a.startsWith("--")) continue; // argv[2] 是会话文件路径
 		const eq = a.indexOf("=");
 		if (eq > 0) {

@@ -17,6 +17,8 @@
 		"scripts/smoke-subagent.mts",
 		"scripts/replay-trace.mts",
 		"scripts/smoke-error-events.mts",
-		"scripts/verify-vertex-login.mts"
+		"scripts/verify-vertex-login.mts",
+		"scripts/replay-compaction-bound.mts",
+		"scripts/verify-vertex-auth.mts"
 	]
 }
