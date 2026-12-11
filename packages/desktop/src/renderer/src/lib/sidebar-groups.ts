@@ -41,6 +41,8 @@ export type SidebarProjectEntry = SidebarGroup & {
 
 export type SidebarGroupsResult = {
 	daily: SidebarGroup | null;
+	/** 已归档会话（扁平列表，侧栏单独一个可折叠分区；搜索时也参与命中） */
+	archivedSessions: SidebarSession[];
 	projects: SidebarProjectEntry[];
 	/** 无用户记录时的默认展开集（= 默认推断结果），供 useExpandedGroups 在用户首次开合时当起点 */
 	defaultExpandedKeys: string[];
@@ -161,8 +163,12 @@ export function deriveSidebarGroups(input: SidebarGroupsInput): SidebarGroupsRes
 	const visible = input.sessions.filter((session) => matchesSearch(session, query));
 	const searching = query.length > 0;
 
+	// 归档会话不参与项目分组，单独成区（否则「归档」等于没归档，只是换了个位置）
+	const archivedRaw = visible.filter((session) => session.archived);
+	const active = visible.filter((session) => !session.archived);
+
 	const byCwd = new Map<string, SessionMeta[]>();
-	for (const session of visible) {
+	for (const session of active) {
 		const list = byCwd.get(session.cwd);
 		if (list) list.push(session);
 		else byCwd.set(session.cwd, [session]);
@@ -215,6 +221,7 @@ export function deriveSidebarGroups(input: SidebarGroupsInput): SidebarGroupsRes
 			};
 		}),
 		defaultExpandedKeys,
+		archivedSessions: groupSessions(archivedRaw, pinnedSessions),
 	};
 }
 

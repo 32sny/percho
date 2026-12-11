@@ -110,6 +110,7 @@ import { walkProjectFiles } from "./project/files";
 import { TrustGate } from "./project/trust";
 import { ProjectResourceLoader } from "./project/trust-loader";
 import { addAllowedPattern, addWorkspaceRoot } from "./project/workspace-store";
+import { SessionArchiveStore } from "./session/archive-store";
 import {
 	composerInputBridge,
 	composerQueueDocument,
@@ -481,6 +482,7 @@ export class PiBackend {
 	private disposed = false;
 	/** 项目信任决策记录（~/.pi/agent/trust.json，与 CLI 共享）+ 信任请求门控 */
 	private readonly trustStore = new ProjectTrustStore(getAgentDir());
+	private readonly archiveStore = new SessionArchiveStore(getAgentDir());
 	private readonly trustGate = new TrustGate((req) => this.trustEmitter.emit(req));
 	/** 会话事件 trace（JSONL，离线可重放） */
 	private readonly traces = new SessionTraces();
@@ -1240,7 +1242,17 @@ export class PiBackend {
 			.list()
 			.map((entry) => this.catalogMeta(this.registry.toMeta(entry)))
 			.filter((meta) => meta.sessionFile);
-		return mergeLiveSessionMetas(disk, live);
+		// 归档是视图状态：统一在这里贴一次，避免各调用方各拼一套
+		const archived = await this.archiveStore.ids();
+		return mergeLiveSessionMetas(disk, live).map((meta) =>
+			archived.has(meta.sessionId) ? { ...meta, archived: true } : meta,
+		);
+	}
+
+	/** 归档 / 取消归档（视图状态；不改会话内容，也不阻止打开） */
+	async setSessionArchived(sessionId: string, archived: boolean): Promise<void> {
+		if (archived) await this.archiveStore.archive(sessionId);
+		else await this.archiveStore.unarchive(sessionId);
 	}
 
 	private activeSessionIds(): Set<string> {

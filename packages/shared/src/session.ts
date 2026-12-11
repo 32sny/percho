@@ -167,6 +167,11 @@ export interface SessionMeta {
 	createdAt: number;
 	/** 最后活动时间（unix 毫秒，历史会话列表排序/分组用） */
 	modifiedAt?: number;
+	/**
+	 * 已归档（视图状态，存 `<agentDir>/archived-sessions.json`）。
+	 * 归档只影响侧栏归组与默认列表可见性，不改会话内容、不阻止打开。
+	 */
+	archived?: boolean;
 }
 
 export interface SessionHoverLiveRun {

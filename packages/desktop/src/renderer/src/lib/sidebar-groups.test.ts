@@ -428,3 +428,36 @@ describe("toggleExpandedGroup", () => {
 		expect(toggleExpandedGroup([], P2, [P1], true)).toEqual([P2]);
 	});
 });
+
+describe("已归档会话", () => {
+	it("从项目分组里摘出，单独进 archivedSessions", () => {
+		const result = derive({
+			sessions: [
+				{ ...session("a", "/w/alpha", 100), archived: false },
+				{ ...session("b", "/w/alpha", 200), archived: true },
+			],
+			projects: [project("/w/alpha", 0)],
+		});
+
+		const visibleIds = result.projects.flatMap((p) => p.sessions.map((row) => row.session.sessionId));
+		expect(visibleIds).toEqual(["a"]);
+		expect(result.archivedSessions.map((row) => row.session.sessionId)).toEqual(["b"]);
+	});
+
+	it("没有归档会话时 archivedSessions 为空（侧栏不渲染该分区）", () => {
+		const result = derive({
+			sessions: [session("a", "/w/alpha", 100)],
+			projects: [project("/w/alpha", 0)],
+		});
+		expect(result.archivedSessions).toEqual([]);
+	});
+
+	it("项目下所有会话都归档后，项目分组仍然保留（只是没有会话）", () => {
+		const result = derive({
+			sessions: [{ ...session("a", "/w/alpha", 100), archived: true }],
+			projects: [project("/w/alpha", 0)],
+		});
+		expect(result.projects.map((p) => p.cwd)).toEqual(["/w/alpha"]);
+		expect(result.projects[0]?.sessions).toEqual([]);
+	});
+});

@@ -93,6 +93,16 @@
 - markstream/Monaco/Mermaid 的接入限制先查 `Markdown.tsx`、`MermaidBlock.tsx` 与现有测试；不要复制库内部实现。
 - Monaco 只读代码块仍可能启动语言服务。`monaco-contribs.ts` 必须为 JSON、CSS/SCSS/LESS、HTML/Handlebars/Razor 与 JS/TS 分配对应语言 Worker，不能用 editor Worker 代替已注册的语言服务；Worker 使用 Vite `?worker` 导入。
 
+## 会话归档
+
+- **归档是视图状态，不是删除**：只影响侧栏归组与默认可见性；会话仍可打开、可搜索、可取消归档。
+- **存储**：`<agentDir>/archived-sessions.json`（`SessionArchiveStore`），不写进会话 JSONL——归档与 SDK 的会话内容无关，
+  写进 JSONL 会让 `messageCount` 等投影多一层解释成本。
+- **侧栏**：归档会话从项目分组里**摘出**，单独一个默认折叠的「已归档 N」分区（与项目分组同一套 6 + 16×n 分页与右键菜单）。
+  项目下所有会话都归档后，项目分组仍保留（只是没有会话），避免「项目凭空消失」。
+- **入口**：会话右键菜单「归档会话 / 取消归档」（`ArchiveIcon`，13px，与会话菜单其余项同规格）。
+- **已知边界**：归档状态不随会话文件迁移（换目录/换机器会丢）；会话删除后可能留下僵尸 id，读取时忽略、不主动清理。
+
 ## 会话搜索对话框
 
 - **入口**：`Ctrl/⌘+K` 全局切换；与侧栏内联搜索互补——侧栏在分组内逐项过滤，对话框做**跨项目全局检索 + 相关度排序**。

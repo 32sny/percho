@@ -322,6 +322,27 @@ export function SubagentIcon({ size = 12, className }: IconProps) {
 	);
 }
 
+/** 归档（会话收进已归档）：箱子 + 盖缝 */
+export function ArchiveIcon({ size = 13, className }: IconProps) {
+	return (
+		<svg
+			className={className}
+			width={size}
+			height={size}
+			viewBox="0 0 24 24"
+			{...strokeProps}
+			strokeWidth={2.2}
+			strokeLinecap="round"
+			strokeLinejoin="round"
+			aria-hidden="true"
+		>
+			<path d="M4 8h16v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1Z" />
+			<path d="M3 4h18v4H3z" />
+			<path d="M10 12h4" />
+		</svg>
+	);
+}
+
 /** 项目总览（顶栏切换项目管理页）：田字格（右上格为斜置方块）；设计稿 .local/design/icons/menu.svg */
 export function ProjectsIcon({ size = 15, className }: IconProps) {
 	return (

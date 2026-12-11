@@ -9,6 +9,7 @@ import { useUiPreferencesStore } from "../../stores/ui-preferences";
 import { ChannelSection } from "./ChannelSection";
 import { ProjectSection } from "./ProjectSection";
 import { SessionHoverProvider } from "./SessionHoverProvider";
+import { SidebarArchivedSection } from "./SidebarArchivedSection";
 import { SidebarFooter } from "./SidebarFooter";
 import { SidebarGroup } from "./SidebarGroup";
 import { SidebarHeader } from "./SidebarHeader";
@@ -134,6 +135,7 @@ export function Sidebar() {
 							);
 						}}
 					/>
+					<SidebarArchivedSection sessions={data.archivedSessions} />
 					{empty && (
 						<p className="px-1.5 py-6 text-center text-ui-12 text-ink-faint">
 							{search ? t("sidebar.searchEmpty") : t("sidebar.noSessions")}

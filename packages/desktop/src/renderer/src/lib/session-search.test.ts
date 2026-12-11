@@ -3,7 +3,14 @@ import { describe, expect, it } from "vitest";
 import { moveSelection, searchSessions } from "./session-search";
 
 const session = (id: string, cwd: string, name: string | undefined, modifiedAt = 0): SessionMeta =>
-	({ sessionId: id, cwd, name, modifiedAt, createdAt: 0, filePath: `/s/${id}.jsonl` }) as unknown as SessionMeta;
+	({
+		sessionId: id,
+		cwd,
+		name,
+		modifiedAt,
+		createdAt: 0,
+		filePath: `/s/${id}.jsonl`,
+	}) as unknown as SessionMeta;
 
 const titleOf = (s: SessionMeta) => s.name ?? "";
 

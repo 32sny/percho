@@ -6,7 +6,7 @@ import { useProjectsStore } from "../../stores/projects";
 import { useSessionsStore } from "../../stores/sessions";
 import { useToastsStore } from "../../stores/toasts";
 import { useUiPreferencesStore } from "../../stores/ui-preferences";
-import { CopyIcon, FolderIcon, PencilIcon, PinIcon, TrashIcon } from "../icons";
+import { ArchiveIcon, CopyIcon, FolderIcon, PencilIcon, PinIcon, TrashIcon } from "../icons";
 import type { ContextMenuItem } from "../ui/ContextMenu";
 
 /**
@@ -93,6 +93,9 @@ export function sessionMenuItems(
 		sessionId: string;
 		pinned: boolean;
 		onRename: () => void;
+		/** 该会话当前是否已归档（决定菜单文案是「归档」还是「取消归档」） */
+		archived?: boolean;
+		onToggleArchive?: () => void;
 		onMove?: () => void;
 		onCopyDiagnostics?: () => void;
 		onDelete?: () => void;
@@ -106,6 +109,16 @@ export function sessionMenuItems(
 			icon: <PinIcon size={13} />,
 			onSelect: () => toggleSessionPin(options.sessionId),
 		},
+		...(options.onToggleArchive
+			? [
+					{
+						key: "archive",
+						label: t(options.archived ? "sidebar.unarchive" : "sidebar.archive"),
+						icon: <ArchiveIcon size={13} />,
+						onSelect: options.onToggleArchive,
+					} satisfies ContextMenuItem,
+				]
+			: []),
 		...(options.onMove
 			? [
 					{

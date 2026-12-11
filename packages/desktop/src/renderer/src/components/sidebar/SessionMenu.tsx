@@ -1,8 +1,9 @@
 import type { SessionMeta } from "@percho/shared";
 import { useState } from "react";
+import { getPi } from "../../api";
 import { useT } from "../../i18n";
 import { useProjectsStore } from "../../stores/projects";
-import { useToastsStore } from "../../stores/toasts";
+import { pushToast, useToastsStore } from "../../stores/toasts";
 import { useTranscriptStore } from "../../stores/transcript";
 import { useUiPreferencesStore } from "../../stores/ui-preferences";
 import { MoveSessionDialog } from "../session/MoveSessionDialog";
@@ -52,6 +53,15 @@ export function useSessionMenu() {
 						sessionId: menu.session.sessionId,
 						pinned: pinnedSessions.includes(menu.session.sessionId),
 						onRename: () => setRenaming({ session: menu.session, anchor: menu.anchor }),
+						archived: menu.session.archived === true,
+						onToggleArchive: () => {
+							const next = menu.session.archived !== true;
+							setMenu(null);
+							void getPi()
+								.archiveSession({ sessionId: menu.session.sessionId, archived: next })
+								.then(() => useProjectsStore.getState().load())
+								.catch(() => pushToast("error", "sessionMenu.archiveFailed"));
+						},
 						onMove: () => setMoving(menu.session),
 						onCopyDiagnostics: () => void copySessionDiagnostics(menu.session),
 						onDelete: () => setDeleting(menu.session),

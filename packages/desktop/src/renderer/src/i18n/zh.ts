@@ -433,6 +433,7 @@ export const zh = {
 		moveTitle: "移动到项目",
 		moveDesc: "选择该会话要归入的项目，移动后会在那个项目的目录下继续工作。",
 		moveEmpty: "还没有其他项目。",
+		archiveFailed: "归档失败",
 		delete: "删除会话",
 		deleteTitle: "删除会话？",
 		deleteDesc: "该会话的记录与文件会被永久删除，无法恢复。",
@@ -458,6 +459,9 @@ export const zh = {
 		removeProjectDesc:
 			"移除后该项目会从侧栏、项目选择与会话搜索中隐藏；会话历史与草稿保留，重新添加同一目录即可恢复。你电脑上的项目文件不受影响。",
 		removeProjectDescEmpty: "移除后该项目会从侧栏、项目选择与会话搜索中隐藏；你电脑上的项目文件不受影响。",
+		archived: "已归档",
+		archive: "归档会话",
+		unarchive: "取消归档",
 		searchEmpty: "没有匹配的会话",
 		noSessions: "暂无会话",
 		/** 每组末尾「显示更多」按钮（每次多显示 16 条） */

@@ -448,6 +448,7 @@ export const en: Messages = {
 		moveDesc:
 			"Pick the project this session should belong to. The session will run in that project's directory afterwards.",
 		moveEmpty: "No other projects yet.",
+		archiveFailed: "Archive failed",
 		delete: "Delete session",
 		deleteTitle: "Delete this session?",
 		deleteDesc: "Its transcript and session file will be deleted permanently. This cannot be undone.",
@@ -475,6 +476,9 @@ export const en: Messages = {
 			"This hides the project from the sidebar, project pickers and session search. Session history and drafts are kept — re-add the same folder to restore it. Files on your computer stay untouched.",
 		removeProjectDescEmpty:
 			"This hides the project from the sidebar, project pickers and session search. Files on your computer stay untouched.",
+		archived: "Archived",
+		archive: "Archive session",
+		unarchive: "Unarchive",
 		searchEmpty: "No matching sessions",
 		noSessions: "No sessions",
 		/** Per-group "show more" button at the end of the list (16 more rows each click) */

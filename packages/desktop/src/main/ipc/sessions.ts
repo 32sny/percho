@@ -14,6 +14,9 @@ export function registerSessionsIpc(backend: PiBackend): void {
 			backend.closeSession(sessionId, intent, { stopBackgroundSubagents }),
 		getChannelSubscriptionSessionIds: () => backend.getChannelSubscriptionSessionIds(),
 		deleteSession: ({ sessionId, sessionFile }) => backend.deleteSession(sessionId, sessionFile),
+		archiveSession: async ({ sessionId, archived }) => {
+			await backend.setSessionArchived(sessionId, archived);
+		},
 		moveSession: ({ sessionId, sessionFile, targetCwd }) =>
 			backend.moveSession(sessionId, targetCwd, sessionFile),
 		exportSessionTranscript: ({ sessionId, sessionFile, cwd, name }) =>
