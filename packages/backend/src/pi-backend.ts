@@ -219,6 +219,7 @@ import { makeSubagentRelationsExtension } from "./tools/subagent-relations";
 import { makeTodoTool } from "./tools/todo";
 import { makeTodoReminderExtension } from "./tools/todo-reminder";
 import { makeWebFetchTool } from "./tools/webfetch";
+import { makeWebSearchTool, readWebSearchConfig } from "./tools/websearch";
 
 const log = createLogger("backend");
 
@@ -574,6 +575,9 @@ export class PiBackend {
 		}
 		tools.push(makeShowImageTool());
 		tools.push(makeShowChartTool());
+		// 联网搜索：只有配置了 Tavily 凭据才注册（不把永远失败的工具暴露给模型）
+		const webSearch = readWebSearchConfig(getAgentDir());
+		if (webSearch) tools.push(makeWebSearchTool({ apiKey: webSearch.apiKey }));
 		tools.push(makeTodoTool());
 		// 内置 ask_user：每会话弹窗宿主按 sessionId 取（取不到 = 非交互会话，工具报错）
 		tools.push(makeAskUserTool((sessionId) => this.registry.get(sessionId)?.dialogs));
