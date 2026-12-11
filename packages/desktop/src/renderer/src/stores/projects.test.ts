@@ -73,6 +73,17 @@ describe("deriveProjects", () => {
 		const out = deriveProjects({ allSessions, addedProjects });
 		expect(out.map((p) => p.cwd)).toEqual(["/b", "/c", "/a"]);
 	});
+	it("隐藏的项目不出现在派生结果里（移除只隐藏，会话仍在）", () => {
+		const allSessions = [session("/keep", 100), session("/hidden", 200)];
+		const out = deriveProjects({ allSessions, addedProjects: [], hiddenProjects: ["/hidden"] });
+		expect(out.map((p) => p.cwd)).toEqual(["/keep"]);
+	});
+
+	it("隐藏列表里的手动添加项也被排除", () => {
+		const out = deriveProjects({ allSessions: [], addedProjects: ["/a", "/b"], hiddenProjects: ["/b"] });
+		expect(out.map((p) => p.cwd)).toEqual(["/a"]);
+	});
+
 	it("删除后再次添加的项目排到最新", () => {
 		const out = deriveProjects({ allSessions: [], addedProjects: ["/b", "/a", "/b"] });
 		expect(out.map((p) => p.cwd)).toEqual(["/b", "/a"]);
@@ -431,5 +442,56 @@ describe("工作区接线 · projects", () => {
 
 		expect(memberIds()).toEqual(["m2"]);
 		expect(piMock.deleteSession).toHaveBeenCalledWith({ sessionId: "m1", sessionFile: "/tmp/m1.jsonl" });
+	});
+});
+
+describe("deleteProject（移除项目保留会话）", () => {
+	// node 环境没有 localStorage：store 的隐藏列表读写要用它，这里给内存版
+	const memory = new Map<string, string>();
+	beforeEach(() => {
+		vi.stubGlobal("localStorage", {
+			getItem: (key: string) => memory.get(key) ?? null,
+			setItem: (key: string, value: string) => void memory.set(key, value),
+			removeItem: (key: string) => void memory.delete(key),
+			clear: () => memory.clear(),
+		});
+		piMock.listAllSessions.mockResolvedValue([]);
+		piMock.deleteSession.mockClear();
+		localStorage.clear();
+		useProjectsStore.setState({
+			allSessions: [session("/proj", 100)],
+			addedProjects: ["/proj"],
+			hiddenProjects: [],
+			selectedCwd: "/proj",
+		});
+	});
+
+	it("只隐藏项目，不调用 deleteSession（会话历史必须保留）", async () => {
+		const ok = await useProjectsStore.getState().deleteProject("/proj");
+
+		expect(ok).toBe(true);
+		expect(piMock.deleteSession).not.toHaveBeenCalled();
+		expect(useProjectsStore.getState().hiddenProjects).toEqual(["/proj"]);
+		// 会话仍在 allSessions 里，只是不再派生为项目
+		expect(useProjectsStore.getState().allSessions).toHaveLength(1);
+		expect(deriveProjects(useProjectsStore.getState())).toEqual([]);
+	});
+
+	it("日常目录仍然拒绝移除", async () => {
+		setDailyDirForTest("/daily");
+		expect(await useProjectsStore.getState().deleteProject("/daily")).toBe(false);
+		setDailyDirForTest(null);
+	});
+
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
+	it("隐藏的项目重新添加后恢复显示", async () => {
+		await useProjectsStore.getState().deleteProject("/proj");
+		expect(deriveProjects(useProjectsStore.getState())).toEqual([]);
+
+		useProjectsStore.setState({ hiddenProjects: [] });
+		expect(deriveProjects(useProjectsStore.getState()).map((p) => p.cwd)).toEqual(["/proj"]);
 	});
 });

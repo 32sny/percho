@@ -43,6 +43,7 @@ export function Sidebar() {
 	const search = useProjectsStore((s) => s.search);
 	const allSessions = useProjectsStore((s) => s.allSessions);
 	const addedProjects = useProjectsStore((s) => s.addedProjects);
+	const hiddenProjects = useProjectsStore((s) => s.hiddenProjects);
 	const deleteProject = useProjectsStore((s) => s.deleteProject);
 	const activeSessionId = useSessionsStore((s) => s.activeSessionId);
 	// 内存会话（含刚创建还没进历史的真实会话与只读子会话）：与磁盘历史合并成左栏数据源（spec D2）
@@ -57,6 +58,7 @@ export function Sidebar() {
 				history: allSessions,
 				memory: memorySessions,
 				addedProjects,
+				hiddenProjects,
 				search,
 				activeCwd,
 				pinnedSessions,
@@ -68,6 +70,7 @@ export function Sidebar() {
 			allSessions,
 			memorySessions,
 			addedProjects,
+			hiddenProjects,
 			search,
 			activeCwd,
 			pinnedSessions,

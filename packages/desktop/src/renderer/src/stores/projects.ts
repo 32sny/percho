@@ -13,15 +13,30 @@ import { pushToast } from "./toasts";
 import { useUiPreferencesStore } from "./ui-preferences";
 
 const ADDED_KEY = "pi-desktop.projects";
+/**
+ * 已从侧栏移除（隐藏）的项目。
+ *
+ * 移除只做导航隐藏：会话历史、草稿、工作区都不动（上游同语义）。
+ * 项目本身是由会话 cwd 派生的，所以不隐藏就会因为会话还在而重新出现。
+ */
+const HIDDEN_KEY = "pi-desktop.hiddenProjects";
 
-function loadAddedProjects(): string[] {
+function loadStringList(key: string): string[] {
 	try {
-		const raw = localStorage.getItem(ADDED_KEY);
+		const raw = localStorage.getItem(key);
 		const parsed = raw ? (JSON.parse(raw) as unknown) : [];
 		return Array.isArray(parsed) ? parsed.filter((p): p is string => typeof p === "string") : [];
 	} catch {
 		return [];
 	}
+}
+
+function loadAddedProjects(): string[] {
+	return loadStringList(ADDED_KEY);
+}
+
+function loadHiddenProjects(): string[] {
+	return loadStringList(HIDDEN_KEY);
 }
 
 export interface ProjectEntry {
@@ -44,6 +59,8 @@ interface ProjectsStore {
 	allSessions: SessionMeta[];
 	/** 手动添加过的项目目录（持久化 localStorage） */
 	addedProjects: string[];
+	/** 已从侧栏移除的项目（仅隐藏；会话历史保留） */
+	hiddenProjects: string[];
 	selectedCwd: string | null;
 	search: string;
 	loading: boolean;
@@ -98,6 +115,7 @@ export const useProjectsStore = create<ProjectsStore>((set, get) => {
 	return {
 		allSessions: [],
 		addedProjects: loadAddedProjects(),
+		hiddenProjects: loadHiddenProjects(),
 		selectedCwd: null,
 		search: "",
 		loading: false,
@@ -142,6 +160,12 @@ export const useProjectsStore = create<ProjectsStore>((set, get) => {
 				const next = [...added, cwd];
 				localStorage.setItem(ADDED_KEY, JSON.stringify(next));
 				set({ addedProjects: next });
+			}
+			// 重新添加同一目录 = 恢复显示（上游语义：不额外增信任门槛）
+			const hidden = get().hiddenProjects.filter((p) => p !== cwd);
+			if (hidden.length !== get().hiddenProjects.length) {
+				localStorage.setItem(HIDDEN_KEY, JSON.stringify(hidden));
+				set({ hiddenProjects: hidden });
 			}
 			set({ selectedCwd: cwd });
 		},
@@ -205,13 +229,15 @@ export const useProjectsStore = create<ProjectsStore>((set, get) => {
 		deleteProject: async (cwd) => {
 			// 内置日常空间不可删（侧栏本就不渲染删除钮，这里兜底防 IPC 重放等旁路）
 			if (isDailyCwd(cwd)) return false;
-			const { allSessions } = get();
-			for (const session of allSessions.filter((s) => s.cwd === cwd)) {
-				if (!(await get().deleteSession(session))) return false;
-			}
+			// 只做导航隐藏：**不删会话、不删草稿、不动工作区**。
+			// 删会话会让「清理侧栏」变成静默丢历史，而上游语义也是隐藏而非删除。
+			const hidden = get().hiddenProjects.includes(cwd)
+				? get().hiddenProjects
+				: [...get().hiddenProjects, cwd];
+			localStorage.setItem(HIDDEN_KEY, JSON.stringify(hidden));
 			const added = get().addedProjects.filter((p) => p !== cwd);
 			localStorage.setItem(ADDED_KEY, JSON.stringify(added));
-			set({ addedProjects: added });
+			set({ hiddenProjects: hidden, addedProjects: added });
 			const { selectedCwd } = get();
 			if (selectedCwd === cwd) {
 				const projects = deriveProjects(get());
@@ -275,10 +301,14 @@ useSessionsStore.subscribe((state, prev) => {
 });
 
 /** 项目列表 = 有历史会话的目录 ∪ 手动添加的目录（日常空间 cwd 除外，它在侧栏单独钉顶）；手动添加的按添加时间倒排（最新在前），未添加过的按最后活动排后 */
-export function deriveProjects(state: Pick<ProjectsStore, "allSessions" | "addedProjects">): ProjectEntry[] {
+export function deriveProjects(
+	state: Pick<ProjectsStore, "allSessions" | "addedProjects"> & { hiddenProjects?: string[] },
+): ProjectEntry[] {
+	const hidden = new Set(state.hiddenProjects ?? []);
 	const byCwd = new Map<string, ProjectEntry>();
 	for (const session of state.allSessions) {
 		if (!session.cwd || isDailyCwd(session.cwd)) continue;
+		if (hidden.has(session.cwd)) continue;
 		const name = pathLastSegment(session.cwd) ?? session.cwd;
 		const modified = session.modifiedAt ?? session.createdAt;
 		const existing = byCwd.get(session.cwd);
@@ -298,6 +328,7 @@ export function deriveProjects(state: Pick<ProjectsStore, "allSessions" | "added
 	for (const [idx, cwd] of state.addedProjects.entries()) {
 		// 手动添加列表若混入日常目录（老版本/手改 localStorage）按未添加处理，不生成项目条目
 		if (isDailyCwd(cwd)) continue;
+		if (hidden.has(cwd)) continue;
 		const existing = byCwd.get(cwd);
 		if (existing) {
 			existing.addedIndex = idx;

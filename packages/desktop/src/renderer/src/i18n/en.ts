@@ -466,9 +466,9 @@ export const en: Messages = {
 		removeProject: "Remove project",
 		removeProjectTitle: "Remove {name}?",
 		removeProjectDesc:
-			"This deletes all {count} sessions under this project in Percho; the project files on your computer stay untouched.",
+			"This hides the project from the sidebar, project pickers and session search. Session history and drafts are kept — re-add the same folder to restore it. Files on your computer stay untouched.",
 		removeProjectDescEmpty:
-			"This removes the project from Percho; it has no sessions, and the project files on your computer stay untouched.",
+			"This hides the project from the sidebar, project pickers and session search. Files on your computer stay untouched.",
 		searchEmpty: "No matching sessions",
 		noSessions: "No sessions",
 		/** Per-group "show more" button at the end of the list (16 more rows each click) */

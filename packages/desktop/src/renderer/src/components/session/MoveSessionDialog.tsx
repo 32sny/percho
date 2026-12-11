@@ -23,9 +23,10 @@ export function MoveSessionDialog({
 	const ref = useRef<HTMLDivElement>(null);
 	const allSessions = useProjectsStore((s) => s.allSessions);
 	const addedProjects = useProjectsStore((s) => s.addedProjects);
+	const hiddenProjects = useProjectsStore((s) => s.hiddenProjects);
 	const projects = useMemo(
-		() => deriveProjects({ allSessions, addedProjects }).filter((p) => p.cwd !== currentCwd),
-		[allSessions, addedProjects, currentCwd],
+		() => deriveProjects({ allSessions, addedProjects, hiddenProjects }).filter((p) => p.cwd !== currentCwd),
+		[allSessions, addedProjects, hiddenProjects, currentCwd],
 	);
 
 	useEffect(() => {

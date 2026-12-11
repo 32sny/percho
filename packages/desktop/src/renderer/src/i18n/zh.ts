@@ -449,8 +449,9 @@ export const zh = {
 		unpin: "取消置顶",
 		removeProject: "移除项目",
 		removeProjectTitle: "移除 {name}？",
-		removeProjectDesc: "这会把 Percho 中该项目下的 {count} 个会话一并删除；你电脑上的项目文件不受影响。",
-		removeProjectDescEmpty: "该项目下暂无会话；你电脑上的项目文件不受影响。",
+		removeProjectDesc:
+			"移除后该项目会从侧栏、项目选择与会话搜索中隐藏；会话历史与草稿保留，重新添加同一目录即可恢复。你电脑上的项目文件不受影响。",
+		removeProjectDescEmpty: "移除后该项目会从侧栏、项目选择与会话搜索中隐藏；你电脑上的项目文件不受影响。",
 		searchEmpty: "没有匹配的会话",
 		noSessions: "暂无会话",
 		/** 每组末尾「显示更多」按钮（每次多显示 16 条） */

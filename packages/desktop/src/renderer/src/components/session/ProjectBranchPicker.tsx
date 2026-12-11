@@ -38,9 +38,10 @@ function ProjectPicker() {
 	const setDraftCwd = useSessionsStore((s) => s.setDraftCwd);
 	const allSessions = useProjectsStore((s) => s.allSessions);
 	const addedProjects = useProjectsStore((s) => s.addedProjects);
+	const hiddenProjects = useProjectsStore((s) => s.hiddenProjects);
 	const projects = useMemo(
-		() => deriveProjects({ allSessions, addedProjects }),
-		[allSessions, addedProjects],
+		() => deriveProjects({ allSessions, addedProjects, hiddenProjects }),
+		[allSessions, addedProjects, hiddenProjects],
 	);
 	const name = cwd ? pathLastSegment(cwd) : undefined;
 	const daily = isDailyCwd(cwd);

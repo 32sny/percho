@@ -118,6 +118,8 @@ export type SidebarNavigationInput = {
 	memory: readonly SessionMeta[];
 	/** 手动添加过的项目目录（`projects.addedProjects`） */
 	addedProjects: string[];
+	/** 已从侧栏移除的项目（`projects.hiddenProjects`）：只隐藏导航，会话历史仍在 */
+	hiddenProjects?: string[];
 	search: string;
 	activeCwd: string | null;
 	pinnedSessions: readonly string[];
@@ -236,7 +238,11 @@ export function deriveSidebarNavigation(input: SidebarNavigationInput): SidebarG
 	const sessions = primaryNavigationSessions(input.history, input.memory);
 	return deriveSidebarGroups({
 		sessions,
-		projects: deriveProjects({ allSessions: sessions, addedProjects: input.addedProjects }),
+		projects: deriveProjects({
+			allSessions: sessions,
+			addedProjects: input.addedProjects,
+			hiddenProjects: input.hiddenProjects,
+		}),
 		search: input.search,
 		activeCwd: input.activeCwd,
 		pinnedSessions: input.pinnedSessions,
