@@ -435,6 +435,7 @@ export const en: Messages = {
 			glob: "Glob",
 			grep: "Grep",
 			show_chart: "Show chart",
+			websearch: "Web search",
 			webfetch: "Webfetch",
 			tool_search: "Search tools",
 			codemode: "Run script",

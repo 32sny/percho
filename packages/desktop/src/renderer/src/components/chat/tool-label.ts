@@ -12,6 +12,7 @@ const BUILTIN_TOOL_NAMES = new Set<string>([
 	"glob",
 	"grep",
 	"webfetch",
+	"websearch",
 	"tool_search",
 	"codemode",
 	"show_image",

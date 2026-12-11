@@ -421,6 +421,7 @@ export const zh = {
 			glob: "查找文件",
 			grep: "搜索内容",
 			show_chart: "显示图表",
+			websearch: "联网搜索",
 			webfetch: "读取网页",
 			tool_search: "搜索工具",
 			codemode: "组合执行",
