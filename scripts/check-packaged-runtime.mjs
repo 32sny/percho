@@ -156,6 +156,15 @@ async function allocatePort() {
 	return port;
 }
 
+/**
+ * 单次 CDP 方法调用的超时预算。
+ *
+ * 原来是硬编码 10s；Intel Mac runner 上 `Runtime.evaluate` 实测会超（CI 里报
+ * `FAIL fatal {"message":"CDP Runtime.evaluate timed out"}`，10/11 通过），
+ * 与本地/ARM 机器差距是数量级而非逻辑问题，因此统一放宽到 30s。
+ */
+const CDP_METHOD_TIMEOUT_MS = 30_000;
+
 function isPortOpen(port, timeoutMs = 400) {
 	return new Promise((resolvePromise) => {
 		const socket = createConnection({ host: "127.0.0.1", port });
@@ -368,7 +377,7 @@ async function connectCdp(wsUrl, onEvent) {
 			const timer = setTimeout(() => {
 				pending.delete(id);
 				reject(new Error(`CDP ${method} timed out`));
-			}, 10_000);
+			}, CDP_METHOD_TIMEOUT_MS);
 			pending.set(id, { resolve: resolvePromise, reject, timer });
 			socket.send(JSON.stringify({ id, method, params }));
 		});
