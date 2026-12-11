@@ -16,7 +16,8 @@ permissions:
 jobs:
   # 三平台目录包验收：完整检查 + no-publish 打包 + 真实 exe 运行时冒烟。
   # 只做 --dir 目录包（不产安装器、不发布）；证据 always 上传，仅用于诊断，不是 release 资产。
-  # 官方标准 runner：macos-15-intel 为 x64，macos-15 为 arm64；实际运行待 GitHub 验证。
+  # runner：macos-15-intel 为 x64；arm64 用 macos-latest（与 Release 一致）。
+  # macos-15 arm64 池实测排不到机器（零步骤 15 分钟后取消）。
   check:
     name: packaged runtime (${{ matrix.platform }}-${{ matrix.arch }})
     strategy:
@@ -32,7 +33,7 @@ jobs:
           - os: macos-15-intel
             platform: mac
             arch: x64
-          - os: macos-15
+          - os: macos-latest
             platform: mac
             arch: arm64
     runs-on: ${{ matrix.os }}
