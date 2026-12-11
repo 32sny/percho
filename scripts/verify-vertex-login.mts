@@ -41,14 +41,21 @@ async function main() {
   const prompts: { promptId: string; prompt: { type: string; message: string } }[] = [];
   const events: string[] = [];
   const unsub = backend.onLoginEvent((payload) => {
-    console.log("[event 到达]", payload.kind, payload.kind === "prompt" ? payload.prompt.type : payload.event.type);
+    console.log(
+      "[event 到达]",
+      payload.kind,
+      payload.kind === "prompt" ? payload.prompt.type : payload.kind === "event" ? payload.event.type : payload.kind,
+    );
     if (payload.loginId !== loginId) return;
     if (payload.kind === "prompt") {
       // 收集后异步应答（模拟 UI 用户）
       const { promptId, prompt } = payload;
       prompts.push({ promptId, prompt: prompt as never });
       if (prompt.type === "select") {
-        console.log("  [select options]", JSON.stringify((prompt as { options?: { id: string }[] }).options?.map((o) => o.id)));
+        console.log(
+          "  [select options]",
+          JSON.stringify((prompt as unknown as { options?: { id: string }[] }).options?.map((o) => o.id)),
+        );
       }
       const answer =
         prompt.type === "select" ? "adc" : prompt.message.includes("project") ? "fake-project" : "us-central1";

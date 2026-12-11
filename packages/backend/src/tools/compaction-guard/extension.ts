@@ -92,6 +92,8 @@ export function makeCompactionGuardExtension(options: CompactionGuardExtensionOp
 					};
 
 					// split turn 会**发两次**摘要请求（历史 + 回合前缀），两份都必须过同一个有界函数
+					// SAFETY: 这两份是 SDK 的 Message[]，与本扩展的 GuardMessage 结构兼容（取 role/content 等字段），
+					// 但 SDK 没有导出可直接赋值的同构类型，编译期无法验证，故双重断言。
 					const historyInput = preparation.messagesToSummarize as unknown as GuardMessage[];
 					const prefixInput = preparation.turnPrefixMessages as unknown as GuardMessage[];
 					const history = boundMessages(historyInput, boundOptions);

@@ -10,7 +10,7 @@
 // 临时 agent 目录（mktemp），跑完删除；末尾 process.exit(0)（LLM 连接池句柄不归 dispose）。
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { mkdtemp, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
@@ -99,7 +99,7 @@ async function main(): Promise<void> {
 
 	type Recorded = { seq: number; event: unknown & { type: string } };
 	const events: Recorded[] = [];
-	backend.onEvent((sessionId, event) => events.push({ seq: events.length, event }));
+	backend.onEvent((_sessionId, event) => events.push({ seq: events.length, event }));
 
 	const listSessionFiles = (): string[] =>
 		readdirSync(join(agentDir, "sessions"))
@@ -135,8 +135,10 @@ async function main(): Promise<void> {
 	const lastErrorTurnEnd = (es: Recorded[]) => {
 		const ends = findTurnEnd(es);
 		for (let i = ends.length - 1; i >= 0; i--) {
-			const msg = (ends[i].event as { message?: { role?: string; stopReason?: string; errorMessage?: string } }).message;
-			if (msg?.role === "assistant" && msg.stopReason === "error") return ends[i];
+			const entry = ends[i];
+			if (entry === undefined) continue;
+			const msg = (entry.event as { message?: { role?: string; stopReason?: string; errorMessage?: string } }).message;
+			if (msg?.role === "assistant" && msg.stopReason === "error") return entry;
 		}
 		return undefined;
 	};
@@ -212,9 +214,10 @@ async function main(): Promise<void> {
 			`errorMessage=${JSON.stringify(msg?.errorMessage)?.slice(0, 220)}`,
 		);
 		const retries = ev429.filter((e) => e.event.type === "auto_retry_start");
+		const firstRetry = retries[0];
 		check(
 			"V2 auto_retry_start 先于最终 turn_end error 到达",
-			retries.length > 0 && end !== undefined && retries[0].seq < end.seq,
+			firstRetry !== undefined && end !== undefined && firstRetry.seq < end.seq,
 			retries[0] && end ? `first retry seq=${retries[0].seq} < final turn_end seq=${end.seq}` : `retries=${retries.length} end=${end?.seq}`,
 		);
 		if (retries[0]) {

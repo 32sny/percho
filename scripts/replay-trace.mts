@@ -69,7 +69,7 @@ async function main() {
 	for (const m of state.messages) {
 		const tools = m.kind === "assistant" ? m.tools.map((t) => `${t.name}`).join(",") : "";
 		console.log(
-			`${m.kind.padEnd(9)} thinking=${String("thinking" in m ? m.thinking.length : 0).padStart(4)} text=${String(m.text.length).padStart(4)} tools=${tools}`,
+			`${m.kind.padEnd(9)} thinking=${String("thinking" in m ? m.thinking.length : 0).padStart(4)} text=${String("text" in m ? m.text.length : 0).padStart(4)} tools=${tools}`,
 		);
 	}
 }
