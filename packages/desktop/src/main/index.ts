@@ -10,10 +10,11 @@ import { registerIpc } from "./ipc";
 import { initLanObserver, type LanObserverHandle } from "./lan";
 import { createQuitConfirmationRequest, pendingMessageCount } from "./message-control-exit";
 import { attachRendererWatchdog } from "./renderer-watchdog";
+import { createAppTray } from "./tray";
 import { UiPluginManager, uiPluginsResourcesDir } from "./ui-plugins/manager";
 import { loadUiState } from "./ui-state";
 import { initUpdater, scheduleAutoUpdateCheck } from "./updater";
-import { applyChromeTheme, createWindow, markQuitting, resolveTheme } from "./window";
+import { applyChromeTheme, createWindow, markQuitting, resolveTheme, setCloseToTray } from "./window";
 import { sanitizeWindowBounds } from "./window-bounds";
 
 const log = createLogger("main");
@@ -51,6 +52,7 @@ let uiPluginsManager: UiPluginManager;
 let lanObserver: LanObserverHandle | undefined;
 let quitConfirmed = false;
 let quitRequest: (() => Promise<void>) | undefined;
+let appTray: ReturnType<typeof createAppTray> = null;
 
 function requestQuit(): Promise<void> {
 	quitRequest ??= createQuitConfirmationRequest({
@@ -72,6 +74,15 @@ function requestQuit(): Promise<void> {
 		},
 	});
 	return quitRequest();
+}
+
+/** 把主窗口带回前台（托盘点击 / 菜单「显示主窗口」） */
+function showMainWindow(): void {
+	const [win] = BrowserWindow.getAllWindows();
+	if (!win) return;
+	if (win.isMinimized()) win.restore();
+	win.show();
+	win.focus();
 }
 
 export function confirmQuitWithPendingMessages(confirmed: boolean): void {
@@ -154,6 +165,14 @@ app.whenReady().then(async () => {
 		void requestQuit();
 	});
 
+	// 托盘：建成功才启用「关窗到托盘」；建失败保持原「关窗即退」，不把用户困在隐藏窗口
+	appTray = createAppTray({
+		onShow: () => showMainWindow(),
+		// 走既有退出确认流程（有未发送消息时会拦一次），不直接 app.quit()
+		onQuit: () => void requestQuit(),
+	});
+	setCloseToTray(appTray !== null);
+
 	app.on("activate", () => {
 		const [win] = BrowserWindow.getAllWindows();
 		// macOS 关窗只是隐藏窗口：点 Dock 图标要把原窗口（含会话与草稿）原样带回来
@@ -182,6 +201,8 @@ app.on("before-quit", (event) => {
 	}
 	// 先放行 close 拦截：否则 macOS 下 ⌘Q 会被当成「关窗 → 隐藏」而退不掉
 	markQuitting();
+	appTray?.destroy();
+	appTray = null;
 	void lanObserver?.stop();
 	backend?.dispose();
 	uiPluginsManager?.disposeWatcher();

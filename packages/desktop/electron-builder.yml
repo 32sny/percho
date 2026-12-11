@@ -15,6 +15,9 @@ asarUnpack:
 # pi SDK 包资源镜像：docs/examples/README 不进 asar，agent 的 read/bash 工具都能直接访问。
 # main 进程经 PI_PACKAGE_DIR 指到这里（export-html/themes/package.json 同根解析，必须一起带）。
 extraResources:
+  # 系统托盘图标：main 进程用 resources/desktop-icons/icon.png（开发态走 build/icon.png）
+  - from: "build/icon.png"
+    to: "desktop-icons/icon.png"
   - from: "../../node_modules/@earendil-works/pi-coding-agent/docs"
     to: "pi-package/docs"
   - from: "../../node_modules/@earendil-works/pi-coding-agent/examples"

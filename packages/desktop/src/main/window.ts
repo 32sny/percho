@@ -17,6 +17,8 @@ const QUIT_ACK_TIMEOUT_MS = 1500;
 
 /** 应用是否正在退出（⌘Q / 菜单「退出」/ Dock 右键退出时由 before-quit 置位） */
 let quitting = false;
+/** 关窗收起到托盘（托盘创建成功后置位） */
+let closeToTray = false;
 
 /** 渲染端是否已接管退出确认（App 挂载时经 `app:setQuitGuard` 置位）。
  *  只有托管成功才拦关窗——没人弹窗时拦下来等于窗口关不掉 */
@@ -72,6 +74,16 @@ export function markQuitting(): void {
 
 export function setQuitGuard(enabled: boolean): void {
 	quitGuard = enabled;
+}
+
+/**
+ * 托盘可用时置位：关窗改为收起（`hide`）而不是退出。
+ *
+ * 只在托盘**创建成功**后才开——托盘没建起来还拦截关窗，用户就再也叫不出窗口了。
+ * 真正退出走托盘菜单或 ⌘Q，`before-quit` 会先 `markQuitting()` 放行这里。
+ */
+export function setCloseToTray(enabled: boolean): void {
+	closeToTray = enabled;
 }
 
 /** 渲染端回执「确认窗已上屏」→ 撤掉兑底计时，交回给用户决定 */
@@ -175,6 +187,11 @@ export function createWindow(
 		// 拦下来（macOS 隐藏 / Windows 等确认弹窗）也不影响：写的是当前真实 bounds
 		flushBounds();
 		if (quitting) return;
+		if (closeToTray) {
+			event.preventDefault();
+			window.hide();
+			return;
+		}
 		if (process.platform === "darwin") {
 			event.preventDefault();
 			window.hide();

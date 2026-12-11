@@ -93,6 +93,14 @@
 - markstream/Monaco/Mermaid 的接入限制先查 `Markdown.tsx`、`MermaidBlock.tsx` 与现有测试；不要复制库内部实现。
 - Monaco 只读代码块仍可能启动语言服务。`monaco-contribs.ts` 必须为 JSON、CSS/SCSS/LESS、HTML/Handlebars/Razor 与 JS/TS 分配对应语言 Worker，不能用 editor Worker 代替已注册的语言服务；Worker 使用 Vite `?worker` 导入。
 
+## 系统托盘
+
+- **关窗只收起，不退出**：托盘创建成功后 `setCloseToTray(true)`，主窗口 close 拦截为 `hide()`（全平台一致）。
+- **托盘没建起来就不拦截**：图标缺失等情况 `createAppTray` 返回 null，保持原「关窗即退」——否则用户会被困在没有托盘的隐藏窗口里。
+- **真正退出只有两条路**：托盘菜单「退出」与 ⌘Q，都必须走既有退出确认（有未发送消息时拦一次），`before-quit` 先 `markQuitting()` 再销毁托盘。
+- 托盘图标：开发态 `packages/desktop/build/icon.png`；打包后由 `electron-builder.yml` 的 extraResources 放到 `resources/desktop-icons/icon.png`。
+- 文案在 `shared/desktop-tray.ts`（main 进程没有 renderer i18n），按系统 locale 取中/英。
+
 ## 项目移除语义
 
 - **移除项目只做导航隐藏**：从侧栏、项目选择列表与会话搜索里消失；**不删会话、不删草稿、不动工作区**。
