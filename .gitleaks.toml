@@ -1,0 +1,26 @@
+# gitleaks 配置：只扫源码，不扫构建产物。
+#
+# 背景：`packages/desktop/dist/**` 是 electron-builder 的未跟踪产物（.gitignore 已忽略），
+# 里面的 app.asar 是数百 MB 的打包 JS。全量扫它会产出大量假阳性：
+# - `sk-` 命中来自标识符子串（task-budget / ask-user / log-sk-prom 等）
+# - `AIza` 命中是 28 字符的 base64 噪声（真 Google key 为 39 位）
+# 这些不是真密钥，但会把报告淹掉，也拖慢扫描。
+#
+# 结论来源：2026-12-11 实测——`tvly-`（用户 Tavily key）与 `ghp_` 在该产物中各 0 次。
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "构建产物与打包二进制不参与密钥扫描"
+paths = [
+	'''packages/desktop/dist/''',
+	'''dist/''',
+	'''out/''',
+	'''node_modules/''',
+	'''.local/''',
+]
+# 打包后的 asar / 压缩包：二进制，逐字节扫没有意义
+regexes = [
+	'''AIza[0-9A-Za-z_\-]{20,28}''',
+]
