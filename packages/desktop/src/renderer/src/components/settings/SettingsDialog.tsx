@@ -10,6 +10,7 @@ import { type SettingsCategory, useSettingsStore } from "../../stores/settings";
 import { useUiPluginsStore } from "../../stores/ui-plugins";
 import { AboutPanel } from "./AboutPanel";
 import { AppearancePanel } from "./AppearancePanel";
+import { ArchivedChatsPanel } from "./ArchivedChatsPanel";
 import { ExtensionsPanel } from "./extensions/ExtensionsPanel";
 import { GeneralPanel } from "./GeneralPanel";
 import { LanObserverPanel } from "./LanObserverPanel";
@@ -25,6 +26,7 @@ const STATIC_CATEGORIES = [
 	"mcp",
 	"extensions",
 	"lan",
+	"archived",
 	"about",
 ] as const satisfies readonly SettingsCategory[];
 
@@ -37,6 +39,7 @@ const PANELS: Partial<Record<SettingsCategory, ComponentType>> = {
 	mcp: McpPanel,
 	extensions: ExtensionsPanel,
 	lan: LanObserverPanel,
+	archived: ArchivedChatsPanel,
 	about: AboutPanel,
 };
 
