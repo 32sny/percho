@@ -1,12 +1,16 @@
 import type { SessionMeta } from "@percho/shared";
+import { ThinkingOrb } from "thinking-orbs";
 import { isDailyCwd } from "../../lib/daily";
 import { CoffeeIcon, SubagentIcon } from "../icons";
-import { type SessionStatus, sessionAvatarClass, sessionLetter } from "./session-status";
+import { type SessionStatus, sessionAvatarTone, sessionLetter } from "./session-status";
 
 /**
  * 会话头像（顶栏胶囊 / 左侧轨道 / 悬浮会话列表三处共用一份渲染）：
- * 状态语义全收进这 16/18px 方块——字形 = 空间归属（只读子代理图标 / 日常咖啡 / 项目目录首字母），
- * 底色 = 运行状态（审批琥珀 / 工作中墨色呼吸 / 完成未读绿点 / 当前会话墨色），色板在 session-status.ts。
+ * 字形 = 空间归属（只读子代理图标 / 日常咖啡 / 项目目录首字母），
+ * 颜色 = 运行状态（审批琥珀 / 只读 accent / 当前墨色 / 其余浅灰），色板在 session-status.ts。
+ *
+ * 工作中不再用方块底色：直接换成 `thinking-orbs` 的 shaping 粒子（与聊天区状态行同一套几何），
+ * 16/18px 槽按 20px 预设绘制后缩放到槽位大小。
  * 只订阅调用方已算好的 status，本组件不自己订状态（顶栏 ghost 与轨道展开胶囊都要复用）。
  */
 export function SessionAvatar({
@@ -25,26 +29,38 @@ export function SessionAvatar({
 	dotRing?: "ring-canvas" | "ring-surface";
 }) {
 	const daily = isDailyCwd(session.cwd);
-	const box = size === 18 ? "h-[18px] w-[18px] rounded-[5px] text-ui-105" : "h-4 w-4 rounded text-ui-10";
+	// 固定槽：字母与工作中的粒子占同样宽，标题起点不随状态跳动
+	const box = size === 18 ? "h-[18px] w-[18px]" : "h-4 w-4";
+
+	// 工作中：粒子占据整个头像槽（不再叠字形/底色）
+	if (status === "working") {
+		return (
+			<span className={`relative flex shrink-0 items-center justify-center ${box}`}>
+				<ThinkingOrb state="shaping" size={20} style={{ width: size, height: size }} aria-hidden="true" />
+			</span>
+		);
+	}
+
+	// 非工作中：无框字形 + 状态色
+	const tone = sessionAvatarTone(session, status, isActive);
 	return (
 		<span
-			className={`relative flex shrink-0 items-center justify-center font-semibold ${box} ${sessionAvatarClass(
-				status,
-				{ isActive, daily, readOnly: session.readOnly },
-			)}`}
+			className={`relative flex shrink-0 items-center justify-center font-semibold text-ui-11 leading-none ${box} ${tone}`}
 		>
-			{session.readOnly ? (
-				<SubagentIcon size={11} />
-			) : daily ? (
-				<CoffeeIcon size={10} />
-			) : (
-				sessionLetter(session).toUpperCase()
-			)}
-			{!session.readOnly && status === "done" && (
-				<span
-					className={`absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-green-500 ring-1 ${dotRing}`}
-				/>
-			)}
+			<span className="relative flex items-center justify-center">
+				{session.readOnly ? (
+					<SubagentIcon size={11} />
+				) : daily ? (
+					<CoffeeIcon size={10} />
+				) : (
+					sessionLetter(session).toUpperCase()
+				)}
+				{!session.readOnly && status === "done" && (
+					<span
+						className={`absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-green-500 ring-1 ${dotRing}`}
+					/>
+				)}
+			</span>
 		</span>
 	);
 }

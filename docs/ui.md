@@ -93,6 +93,15 @@
 - markstream/Monaco/Mermaid 的接入限制先查 `Markdown.tsx`、`MermaidBlock.tsx` 与现有测试；不要复制库内部实现。
 - Monaco 只读代码块仍可能启动语言服务。`monaco-contribs.ts` 必须为 JSON、CSS/SCSS/LESS、HTML/Handlebars/Razor 与 JS/TS 分配对应语言 Worker，不能用 editor Worker 代替已注册的语言服务；Worker 使用 Vite `?worker` 导入。
 
+## 会话头像（胶囊 / 轨道 / 悬浮列表共用一份）
+
+- **一份渲染三处共用**：顶栏胶囊、左侧轨道展开态、悬浮会话列表都用 `SessionAvatar`，不各写一套。
+- **字形 = 空间归属**：只读子代理 → `SubagentIcon`（fork 特有，上游已去掉）；日常 → 咖啡；其余 → 项目目录首字母。
+- **颜色 = 运行状态**（`sessionAvatarTone`）：审批琥珀 → 只读 accent → 当前/日常墨色 → 其余浅灰。
+- **工作中不再用底色方块**：换成 `thinking-orbs` 的 `shaping` 粒子（与聊天区状态行同一套几何），槽位 16/18px 按 20px 预设绘制后缩放；
+  字母与粒子占同宽，标题起点不随状态跳动。
+- **绿色完成点**：仅非只读且 `done`，描边色跟随所在浮层底色（`dotRing`）。
+
 ## 聊天内图表（ECharts）
 
 - **只画成功结束的 `show_chart`**：`state === "done"` 且有 `chart` 才渲染卡片；running 态不画（避免参数不全时闪）；

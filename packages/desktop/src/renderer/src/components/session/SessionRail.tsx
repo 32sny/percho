@@ -1,21 +1,15 @@
 import type { SessionMeta } from "@percho/shared";
 import { useState } from "react";
 import { useT } from "../../i18n";
-import { isDailyCwd } from "../../lib/daily";
 import { useListShift } from "../../lib/use-list-shift";
 import { useWorkspaceRemoval } from "../../lib/workspace-actions";
 import { useProjectsStore } from "../../stores/projects";
 import { resolveWorkspaceSessions, useSessionWorkspaceStore } from "../../stores/session-workspace";
 import { useSessionsStore } from "../../stores/sessions";
 import { useUiPreferencesStore } from "../../stores/ui-preferences";
-import { CloseIcon, CoffeeIcon, PinIcon } from "../icons";
-import {
-	type SessionStatus,
-	sessionLetter,
-	sessionProjectDir,
-	sessionTitle,
-	useSessionStatus,
-} from "./session-status";
+import { CloseIcon, PinIcon } from "../icons";
+import { SessionAvatar } from "./SessionAvatar";
+import { type SessionStatus, sessionProjectDir, sessionTitle, useSessionStatus } from "./session-status";
 
 /**
  * 左侧会话轨道（设置 → 外观「左侧会话轨道」，默认关）：聊天列左缘垂直居中一列短线。
@@ -146,8 +140,6 @@ function RailItem({
 	const pinned = useUiPreferencesStore((s) => s.pinnedSessions.includes(session.sessionId));
 	const title = sessionTitle(session, t("tabbar.untitled"), t("projects.daily"));
 	const dir = sessionProjectDir(session);
-	// 日常空间会话：头像余态换画布底 + 咖啡字形（状态色仍优先，同 TabPill 语义）
-	const daily = isDailyCwd(session.cwd);
 	const stateClass =
 		distance === 0 ? "is-expanded" : distance === 1 ? "is-near-1" : distance === 2 ? "is-near-2" : "";
 	return (
@@ -187,18 +179,8 @@ function RailItem({
 							<PinIcon size={11} />
 						</span>
 					)}
-					<span
-						className={`relative flex h-4 w-4 shrink-0 items-center justify-center rounded text-ui-10 font-semibold ${
-							daily && status !== "attention" && status !== "working"
-								? "border border-border-strong bg-canvas text-ink"
-								: railAvatarClass(status, isActive)
-						}`}
-					>
-						{daily ? <CoffeeIcon size={10} /> : sessionLetter(session).toUpperCase()}
-						{status === "done" && (
-							<span className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-green-500 ring-1 ring-surface" />
-						)}
-					</span>
+					{/* 与顶栏胶囊同一份渲染：工作中共用 thinking-orbs 粒子，不再各写一套 */}
+					<SessionAvatar session={session} status={status} isActive={isActive} dotRing="ring-surface" />
 					<span className="min-w-0 flex-1 truncate text-left text-ui-14 leading-[calc(1.25_/_0.875)] text-ink">
 						{title}
 					</span>
@@ -229,11 +211,4 @@ function railLineClass(status: SessionStatus, isActive: boolean): string {
 	if (status === "working") return "w-4 bg-ink rail-working";
 	if (status === "done") return "w-4 bg-green-500";
 	return isActive ? "w-5 bg-ink" : "w-3 bg-ink-faint";
-}
-
-/** 展开态胶囊头像（与 TabPill 完全同语义）：审批琥珀 / 工作中墨色呼吸 / 完成未读绿点角标 / 当前更深 */
-function railAvatarClass(status: SessionStatus, isActive: boolean): string {
-	if (status === "attention") return "bg-amber-500 text-on-ink";
-	if (status === "working") return "bg-ink text-on-ink tab-avatar-working";
-	return isActive ? "bg-ink text-on-ink" : "bg-ink-faint text-on-ink";
 }

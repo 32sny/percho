@@ -44,13 +44,15 @@ export function sessionLetter(session: SessionMeta): string {
  * 只读子代理 > 审批等待 > 工作中 > 日常空间（白底咖啡，余态） > 当前会话 > 其余。
  * 头像字形不在这里（JSX 在 components/session/SessionAvatar.tsx）。
  */
-export function sessionAvatarClass(
-	status: SessionStatus,
-	{ isActive, daily, readOnly = false }: { isActive: boolean; daily: boolean; readOnly?: boolean },
-): string {
-	if (readOnly) return "bg-accent text-on-accent";
-	if (status === "attention") return "bg-amber-500 text-on-ink";
-	if (status === "working") return "bg-ink text-on-ink tab-avatar-working";
-	if (daily) return "border border-border-strong bg-canvas text-ink";
-	return isActive ? "bg-ink text-on-ink" : "bg-ink-faint text-on-ink";
+/**
+ * 头像色调（无框）：状态只看颜色，不再用方块底色。
+ * - 审批：琥珀；只读子代理：accent（fork 特有，上游已去掉，这里保留）
+ * - 当前会话 / 日常：墨色；其余：浅灰
+ */
+export function sessionAvatarTone(session: SessionMeta, status: SessionStatus, isActive: boolean): string {
+	if (status === "attention") return "text-amber-500";
+	if (session.readOnly) return "text-accent";
+	if (isActive) return "text-ink";
+	if (isDailyCwd(session.cwd)) return "text-ink";
+	return "text-ink-faint";
 }
