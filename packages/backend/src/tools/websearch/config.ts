@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 /**
@@ -49,4 +49,47 @@ export function readWebSearchConfig(
 	if (!apiKey) return null;
 
 	return { apiKey, provider: "tavily" };
+}
+
+/** 给设置页用的状态（不回传明文 key） */
+export interface WebSearchStatus {
+	provider: "tavily";
+	configured: boolean;
+	/** 打码后的 key 前缀，便于用户确认「填的是哪一把」 */
+	keyHint: string | null;
+}
+
+export function describeWebSearchStatus(
+	agentDir: string,
+	env: NodeJS.ProcessEnv = process.env,
+): WebSearchStatus {
+	const cfg = readWebSearchConfig(agentDir, env);
+	if (!cfg) return { provider: "tavily", configured: false, keyHint: null };
+	const head = cfg.apiKey.slice(0, 8);
+	return { provider: "tavily", configured: true, keyHint: `${head}…` };
+}
+
+/**
+ * 写入 / 清除 Tavily key（`null` = 清除）。
+ *
+ * 保留文件里其它字段（`workflow` 等），只动 `tavilyApiKey`；清除时删字段而不是写空串，
+ * 这样 `readWebSearchConfig` 才会正确回落到环境变量。
+ */
+export function writeWebSearchKey(agentDir: string, apiKey: string | null): void {
+	let raw: Record<string, unknown> = {};
+	try {
+		raw = JSON.parse(readFileSync(join(agentDir, WEB_SEARCH_FILE), "utf8")) as Record<string, unknown>;
+	} catch {
+		// 缺失/损坏：重建一份最小配置
+	}
+	const next = { ...raw, provider: "tavily" } as Record<string, unknown>;
+	if (apiKey && apiKey.trim()) next.tavilyApiKey = apiKey.trim();
+	else delete next.tavilyApiKey;
+	mkdirSync(agentDir, { recursive: true });
+	writeFileSync(
+		join(agentDir, WEB_SEARCH_FILE),
+		`${JSON.stringify(next, null, 2)}
+`,
+		"utf8",
+	);
 }

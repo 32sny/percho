@@ -219,7 +219,13 @@ import { makeSubagentRelationsExtension } from "./tools/subagent-relations";
 import { makeTodoTool } from "./tools/todo";
 import { makeTodoReminderExtension } from "./tools/todo-reminder";
 import { makeWebFetchTool } from "./tools/webfetch";
-import { makeWebSearchTool, readWebSearchConfig } from "./tools/websearch";
+import {
+	describeWebSearchStatus,
+	makeWebSearchTool,
+	readWebSearchConfig,
+	type WebSearchStatus,
+	writeWebSearchKey,
+} from "./tools/websearch";
 
 const log = createLogger("backend");
 
@@ -2702,6 +2708,19 @@ export class PiBackend {
 			throw err; // ipcMain.handle，reject 传回 renderer
 		}
 		log.info("channel watch enabled", enabled);
+	}
+
+	/** 联网搜索凭据状态（不回传明文 key） */
+	getWebSearchStatus(): WebSearchStatus {
+		return describeWebSearchStatus(getAgentDir());
+	}
+
+	/**
+	 * 设置 / 清除 Tavily key（`null` = 清除）。
+	 * 注意：工具在**会话创建时**装配，所以改动对已存在的会话不生效，需新会话。
+	 */
+	setWebSearchKey(apiKey: string | null): void {
+		writeWebSearchKey(getAgentDir(), apiKey);
 	}
 
 	/** 频道只读视图（一期）：列表与单个频道的消息，不改任何频道状态 */

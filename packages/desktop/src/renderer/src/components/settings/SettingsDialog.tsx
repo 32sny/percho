@@ -17,6 +17,7 @@ import { LanObserverPanel } from "./LanObserverPanel";
 import { McpPanel } from "./mcp/McpPanel";
 import { ProvidersPanel } from "./providers/ProvidersPanel";
 import { SkillsPanel } from "./SkillsPanel";
+import { WebSearchCard } from "./WebSearchCard";
 
 const STATIC_CATEGORIES = [
 	"general",
@@ -26,6 +27,7 @@ const STATIC_CATEGORIES = [
 	"mcp",
 	"extensions",
 	"lan",
+	"websearch",
 	"archived",
 	"about",
 ] as const satisfies readonly SettingsCategory[];
@@ -39,6 +41,7 @@ const PANELS: Partial<Record<SettingsCategory, ComponentType>> = {
 	mcp: McpPanel,
 	extensions: ExtensionsPanel,
 	lan: LanObserverPanel,
+	websearch: WebSearchCard,
 	archived: ArchivedChatsPanel,
 	about: AboutPanel,
 };

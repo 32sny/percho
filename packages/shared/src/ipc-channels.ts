@@ -377,6 +377,12 @@ export const SETTINGS_CHANNELS = {
 	getContextManagerConfig: ch("contextManager:getConfig")<void, ContextManagerConfigInfo>(),
 	setContextManagerMode: ch("contextManager:setMode")<{ mode: ContextManagerMode }, void>(),
 	/** channel-watch 跨会话频道唤醒开关 */
+	/** 联网搜索凭据：读取状态 / 写入或清除 Tavily key（不回传明文） */
+	getWebSearchStatus: ch("webSearch:getStatus")<
+		void,
+		{ provider: "tavily"; configured: boolean; keyHint: string | null }
+	>(),
+	setWebSearchKey: ch("webSearch:setKey")<{ apiKey: string | null }, void>(),
 	getChannelWatchConfig: ch("channelWatch:getConfig")<void, ChannelWatchConfigInfo>(),
 	setChannelWatchEnabled: ch("channelWatch:setEnabled")<{ enabled: boolean }, void>(),
 	/** 频道只读视图（一期）：列表与单个频道的消息，不改任何频道状态 */

@@ -7,5 +7,12 @@ export {
 	searchOne,
 	toSource,
 } from "./client";
-export { readWebSearchConfig, WEB_SEARCH_FILE, type WebSearchConfig } from "./config";
+export {
+	describeWebSearchStatus,
+	readWebSearchConfig,
+	WEB_SEARCH_FILE,
+	type WebSearchConfig,
+	type WebSearchStatus,
+	writeWebSearchKey,
+} from "./config";
 export { formatSources, makeWebSearchTool } from "./tool";

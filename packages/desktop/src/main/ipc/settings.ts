@@ -47,6 +47,8 @@ export function registerSettingsIpc(backend: PiBackend): void {
 		setPermissionMode: ({ sessionId, mode }) => backend.setSessionPermissionMode(sessionId, mode),
 		getContextManagerConfig: () => backend.getContextManagerConfig(),
 		setContextManagerMode: ({ mode }) => backend.setContextManagerMode(mode),
+		getWebSearchStatus: () => backend.getWebSearchStatus(),
+		setWebSearchKey: ({ apiKey }) => backend.setWebSearchKey(apiKey),
 		getChannelWatchConfig: () => backend.getChannelWatchConfig(),
 		setChannelWatchEnabled: ({ enabled }) => backend.setChannelWatchEnabled(enabled),
 		// 频道只读视图（一期）：列表与单个频道的消息，不改任何频道状态
