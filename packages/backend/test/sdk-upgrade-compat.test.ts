@@ -85,7 +85,9 @@ it("旧通知设置迁移保持缓存选择和无关字段，多次读取保存�
 	expect(JSON.parse(await readFile(path, "utf8")).custom).toBe("keep");
 });
 
-it("find 的路径模式相对搜索目录，./ 和跨层模式得到各自匹配", async () => {
+// 该用例真的调 SDK 的 find（建临时目录 + 多次 glob）。Windows CI 用 --maxWorkers=2 时
+// 实测会撞默认 5000ms（CI: "Test timed out in 5000ms"），与逻辑无关，给 30s 预算。
+it("find 的路径模式相对搜索目录，./ 和跨层模式得到各自匹配", { timeout: 30_000 }, async () => {
 	// fork 适配：不做 HOME/PI_CODING_AGENT_DIR 重定向。SDK 的 fd 解析缓存落在真实 HOME
 	// 下的 bin 目录（ensureTool 缓存命中即返）；重定向到空 temp 会出发 GitHub 联网
 	// 下载，离线/代理环境下挂死（已用 repro-find2.mjs 单变量二分验证）。
