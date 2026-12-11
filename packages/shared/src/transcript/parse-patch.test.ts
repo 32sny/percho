@@ -20,11 +20,7 @@ describe("parsePatch", () => {
 		expect(hunks).toHaveLength(1);
 		const texts = hunks[0]?.lines.map((l) => `${l.kind}:${l.text}`);
 		// 前两行是文件头，被跳过；hunk 内的 --/++ 内容必须保留
-		expect(texts).toEqual([
-			"ctx:keep",
-			"del:-- 这让原来的注释行被删掉",
-			"add:++ 这让新的一行以两个加号开头",
-		]);
+		expect(texts).toEqual(["ctx:keep", "del:-- 这让原来的注释行被删掉", "add:++ 这让新的一行以两个加号开头"]);
 	});
 
 	it("多个 hunk 各自归位", () => {
