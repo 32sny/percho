@@ -49,6 +49,7 @@ async function setup() {
 
 function pickModel(runtime: Runtime, spec: string) {
 	const [provider, id] = spec.split("/");
+	if (!provider || !id) throw new Error(`invalid model spec: ${spec} (expect provider/model)`);
 	const model = runtime.getModel(provider, id);
 	if (!model) throw new Error(`model not found: ${spec}`);
 	return model;
@@ -87,7 +88,9 @@ async function lastSubsPayload(file: string): Promise<{ topics: string[]; cursor
 	const raw = await readFile(file, "utf8");
 	const lines = raw.trim().split("\n");
 	for (let i = lines.length - 1; i >= 0; i--) {
-		const entry = JSON.parse(lines[i]) as { type?: string; customType?: string; data?: unknown };
+		const line = lines[i];
+		if (line === undefined) continue;
+		const entry = JSON.parse(line) as { type?: string; customType?: string; data?: unknown };
 		if (entry.type === "custom" && entry.customType === "channel-subs") {
 			return entry.data as { topics: string[]; cursors?: Record<string, string | null> };
 		}
@@ -169,6 +172,8 @@ function makeProbe() {
 		name: "smoke-probe",
 		factory: (pi: never) => {
 			state.pi = pi as ProbeState["pi"];
+			// SAFETY: smoke 桩拿到的 pi 是宿主注入的真实扩展 API，这里只按需要的签名切片使用；
+			// 运行期形状由宿主保证，TypeScript 无法在编译期验证，故双重断言。
 			(
 				pi as unknown as {
 					on: (
@@ -262,7 +267,7 @@ async function phaseV4() {
 	await writeFile(file, "init\n", "utf8");
 
 	const events: Array<{ file: string; t: number }> = [];
-	const watcher = watch(root, { recursive: true }, (eventType, filename) => {
+	const watcher = watch(root, { recursive: true }, (_eventType, filename) => {
 		if (filename) events.push({ file: String(filename), t: performance.now() });
 	});
 	// watcher 就绪缓冲

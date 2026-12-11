@@ -1,0 +1,19 @@
+{
+	"extends": "./tsconfig.base.json",
+	"compilerOptions": {
+		"types": ["node"],
+		"noEmit": true,
+		"declaration": false,
+		"sourceMap": false,
+		"allowImportingTsExtensions": true
+	},
+	// 只纳入「已经干净」的脚本；其余按 docs 里的清理计划逐个加入（见 HANDOVER / 提交说明）。
+	// 新增脚本请先跑 `npx tsc -p tsconfig.scripts.json` 确认无错再加入。
+	"files": [
+		"scripts/smoke-backend.mts",
+		"scripts/smoke-channel-watch.mts",
+		"scripts/smoke-sdk.mts",
+		"scripts/smoke-subagent-sync.mts",
+		"scripts/smoke-subagent.mts"
+	]
+}

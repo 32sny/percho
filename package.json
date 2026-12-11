@@ -17,7 +17,7 @@
 		"dev": "npm run dev -w packages/desktop",
 		"postinstall": "patch-package",
 		"build": "npm run build -w packages/desktop",
-		"typecheck": "npm run typecheck --workspaces",
+		"typecheck": "npm run typecheck --workspaces && tsc -p tsconfig.scripts.json",
 		"test": "npm run test --workspaces --if-present",
 		"dist": "npm run dist -w packages/desktop",
 		"lint": "biome check ."
