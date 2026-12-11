@@ -150,3 +150,32 @@
 | m7 压缩策略簇 | 三条立项闭环（`docs/PLAN-m7-compaction-host-policy.md`） |
 | §4 杂项 23 条 | 全部不适用或已落地 |
 | side 分支 `chore/general-optimizations` 7 提交 | 未处理（独立分支，非 main 谱系） |
+
+## 7. side 分支 `chore/general-optimizations` 收口（2026-12-10）
+
+`upstream/main..upstream/chore/general-optimizations` 共 **7 个独有提交**，逐个裁决完毕。
+
+| 提交 | 内容 | 裁决 | 依据 |
+|---|---|---|---|
+| `6e78b38` | Git 不可用错误归一化 + 过滤 AbortError 弹窗 | ✅ **已落地（等价实现）** | 上游改的是 `backend/src/git.ts`（fork 无此文件）与 `desktop/src/main/index.ts`（分叉大）。按同样语义落在 fork 的 `desktop/src/main/git.ts`（`gitErrorMessage`）与 `main/index.ts`（`isAbortError`） |
+| `049f0dc` | restore native SDK compaction | ❌ 弃 | **与 m7 方向相反**：它移除「上下文变化拒绝 / 摘要输入预算 / 失败冻结」，正是 m7 实现的三件事。且未合入 `upstream/main`，属上游未采纳的实验 |
+| `c6b2e06` | 微信群二维码文档 | ❌ 弃 | §4 同类已弃 |
+| `780e6d5` | 单色子代理 + 活动波纹 | ❌ 弃 | 主体是**删除** `ChannelWakePauseNote` 与改 `subagent-avatar/`（fork 两者皆无）；剩余为 `SubagentRunCard` / `globals.css` 小改，收益低于改造风险 |
+| `a01485c` | SSH 连接身份 | ❌ 弃 | 5 文件 4 缺失，无 SSH 架构 |
+| `4a95f38` | SSH 运行时升级校验 | ❌ 弃 | 14 文件 13 缺失 |
+| `5a5d428` | SSH 自动升级运行时 | ❌ 弃 | 27 文件 21 缺失 |
+
+### `6e78b38` 的落地差异（比上游更稳）
+
+- 上游正则只匹配 `command not found.*git`（要求 git 在后），实际 shell 还有 `sh: git: command not found` 词序；
+  落地版改为「含 git 且含 command not found / is not recognized」，覆盖两种词序。
+- 增加反向约束：与 git 无关的 `command not found: node` **不**归一化，避免把无关错误吞成 `Git unavailable`。
+- Xcode 命令行工具缺失的文案不含 "git"，单独命中即判定。
+
+测试：`desktop/src/main/git-parse.test.ts` 新增 3 例（三种 shell 文案归一化、普通错误保留原文、无 stderr 回落）。
+
+### 关于 `049f0dc` 的记录（重要）
+
+上游在 11-30 试过把请求前压缩策略回退成 SDK 原生（移除暂停原因、摘要预算、失败冻结），但**没有合入 `upstream/main`**。
+fork 的 m7 跟随的是 `upstream/main`（`4cda980` + `6fb7fc9`），因此方向一致。
+若将来上游主线真的回退，需要重新评估 m7（见 `docs/PLAN-m7-compaction-host-policy.md`）。

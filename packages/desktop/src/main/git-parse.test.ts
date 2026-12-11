@@ -3,6 +3,7 @@ import { runInNewContext } from "node:vm";
 import type { GitBlameLine, GitCommitRecord, GitFileChange, GitStatusEntry } from "@percho/shared";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
+import { gitErrorMessage } from "./git";
 
 // Execute the actual private function bodies, not copies or a new production export.
 // These four parsers are pure: extracting declarations avoids launching Git/Electron.
@@ -205,5 +206,30 @@ describe("blame line-porcelain parser", () => {
 			finalLine: 4,
 			content: "last line",
 		});
+	});
+});
+
+describe("gitErrorMessage", () => {
+	it("把「Git 没装」的三种 shell 文案归一化", () => {
+		expect(gitErrorMessage("xcode-select: note: no developer tools were found", "boom")).toBe(
+			"Git unavailable",
+		);
+		expect(gitErrorMessage("zsh: command not found: git", "boom")).toBe("Git unavailable");
+		// 另一种词序（git 在前）同样要归一化
+		expect(gitErrorMessage("sh: git: command not found", "boom")).toBe("Git unavailable");
+		expect(gitErrorMessage("'git' is not recognized as an internal or external command", "boom")).toBe(
+			"Git unavailable",
+		);
+	});
+
+	it("普通错误保留原文，便于排查（不被过度归一化）", () => {
+		expect(gitErrorMessage("fatal: not a git repository", "boom")).toBe("fatal: not a git repository");
+		// 与 git 无关的 command not found 不该被吞成 Git unavailable
+		expect(gitErrorMessage("sh: command not found: node", "boom")).toBe("sh: command not found: node");
+	});
+
+	it("没有 stderr 时回落到 error.message", () => {
+		expect(gitErrorMessage(undefined, "spawn git ENOENT")).toBe("spawn git ENOENT");
+		expect(gitErrorMessage("   ", "fallback text")).toBe("fallback text");
 	});
 });

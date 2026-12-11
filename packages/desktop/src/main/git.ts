@@ -690,11 +690,29 @@ export function listGitBranches(cwd: string): Promise<{ current: string | null; 
 	});
 }
 
+/**
+ * Git 不可用时的错误归一化：macOS 未装 Xcode 命令行工具、Windows 未装 Git 等，
+ * 原始 stderr 是「xcode-select: note: ...」「'git' is not recognized...」这类 shell 文案，
+ * 直接抛给用户看不懂。统一成 `Git unavailable`，上层可据此提示安装。
+ */
+export function gitErrorMessage(stderr: string | undefined, fallback: string): string {
+	const message = stderr?.trim() || fallback;
+	// 两类信号：
+	// - Xcode 命令行工具缺失：文案里通常不出现 "git"，命中即判定
+	// - shell 找不到 git / Windows 不认识命令：文案里必须有 git，避免把无关的 shell 错误也归一化
+	if (/xcode-select|developer tools/i.test(message)) return "Git unavailable";
+	const mentionsGit = /\bgit\b/i.test(message);
+	if (mentionsGit && (/command not found/i.test(message) || /is not recognized/i.test(message))) {
+		return "Git unavailable";
+	}
+	return message;
+}
+
 export function checkoutBranch(cwd: string, branch: string): Promise<string> {
 	return new Promise((resolve, reject) => {
 		execFile("git", ["checkout", branch], { cwd, timeout: 15000 }, async (error, _stdout, stderr) => {
 			if (error) {
-				reject(new Error(stderr?.trim() || error.message));
+				reject(new Error(gitErrorMessage(stderr, error.message)));
 				return;
 			}
 			resolve((await getGitBranch(cwd)) ?? branch);

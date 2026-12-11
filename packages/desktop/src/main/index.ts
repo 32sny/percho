@@ -17,6 +17,35 @@ import { applyChromeTheme, createWindow, markQuitting, resolveTheme } from "./wi
 import { sanitizeWindowBounds } from "./window-bounds";
 
 const log = createLogger("main");
+
+/**
+ * 正常取消（AbortController.abort）会抛 AbortError，不该弹 Electron 的未捕获异常对话框。
+ * 只过滤这一种；其余照常记日志并交给 Electron 默认处理（不要自己吞掉真实崩溃）。
+ */
+function isAbortError(value: unknown): boolean {
+	return (
+		value instanceof Error &&
+		(value.name === "AbortError" ||
+			value.message.includes("aborted") ||
+			value.message.includes("Operation aborted"))
+	);
+}
+
+process.on("uncaughtException", (error) => {
+	if (isAbortError(error)) {
+		log.debug("忽略取消操作产生的 AbortError", { message: (error as Error).message });
+		return;
+	}
+	log.error("未捕获异常", error);
+});
+
+process.on("unhandledRejection", (reason) => {
+	if (isAbortError(reason)) {
+		log.debug("忽略取消操作产生的 AbortError", { message: (reason as Error).message });
+		return;
+	}
+	log.error("未处理的 Promise 拒绝", reason);
+});
 let backend: PiBackend;
 let uiPluginsManager: UiPluginManager;
 let lanObserver: LanObserverHandle | undefined;
