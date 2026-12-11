@@ -19,6 +19,9 @@ import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { performance } from "node:perf_hooks";
 
+/** ModelRuntime 构造器是私有的，实例只能由 create() 工厂产出；用它推导实例类型。 */
+type Runtime = Awaited<ReturnType<typeof ModelRuntime.create>>;
+
 process.env.PI_CODING_AGENT_DIR = join(homedir(), ".pi", "agent-dev");
 
 const {
@@ -44,7 +47,7 @@ async function setup() {
 	});
 }
 
-function pickModel(runtime: InstanceType<typeof ModelRuntime>, spec: string) {
+function pickModel(runtime: Runtime, spec: string) {
 	const [provider, id] = spec.split("/");
 	const model = runtime.getModel(provider, id);
 	if (!model) throw new Error(`model not found: ${spec}`);
@@ -103,7 +106,7 @@ async function waitUntil(predicate: () => boolean, timeoutMs: number): Promise<b
 
 /** 用真 AgentSession + 真 channel-watch 扩展开一个会话（wake/快照都注入 sink，不需要 provider） */
 async function openWatchedSession(opts: {
-	runtime: InstanceType<typeof ModelRuntime>;
+	runtime: Runtime;
 	project: string;
 	sessionsDir: string;
 	sessionFile?: string;
@@ -202,7 +205,7 @@ interface SmokeSession {
 
 /** makeSession：trustedMode 缺省 = 不解析信任（projectTrusted 保持 false，项目级资源不加载） */
 async function makeSession(
-	runtime: InstanceType<typeof ModelRuntime>,
+	runtime: Runtime,
 	factories: unknown[],
 	options?: { modelSpec?: string; projectTrusted?: boolean },
 ): Promise<SmokeSession & { loader: InstanceType<typeof DefaultResourceLoader> }> {
@@ -332,7 +335,7 @@ async function phaseV5() {
 
 // ---------- V6：projectTrusted:false 时 inline factory 钩子 ----------
 
-async function phaseV6(runtime: InstanceType<typeof ModelRuntime>) {
+async function phaseV6(runtime: Runtime) {
 	// 场景 A：不受信（缺省路径，resolveProjectTrust 未解析）
 	const probeA = makeProbe();
 	const smA = await makeSession(runtime, [probeA.ext], { projectTrusted: false });
@@ -366,7 +369,7 @@ async function phaseV6(runtime: InstanceType<typeof ModelRuntime>) {
 
 // ---------- V1：sendUserMessage 空闲唤醒 ----------
 
-async function phaseV1(runtime: InstanceType<typeof ModelRuntime>) {
+async function phaseV1(runtime: Runtime) {
 	const probe = makeProbe();
 	const sm = await makeSession(runtime, [probe.ext]);
 	let agentStartAt: number | null = null;
@@ -418,7 +421,7 @@ async function phaseV1(runtime: InstanceType<typeof ModelRuntime>) {
 
 // ---------- V2：sendUserMessage 运行中排队 ----------
 
-async function phaseV2(runtime: InstanceType<typeof ModelRuntime>) {
+async function phaseV2(runtime: Runtime) {
 	const probe = makeProbe();
 	const sm = await makeSession(runtime, [probe.ext]);
 	const seq: string[] = [];
@@ -480,7 +483,7 @@ async function phaseV2(runtime: InstanceType<typeof ModelRuntime>) {
 
 // ---------- V3：appendEntry 持久化读回 ----------
 
-async function phaseV3(runtime: InstanceType<typeof ModelRuntime>) {
+async function phaseV3(runtime: Runtime) {
 	const probe = makeProbe();
 	const sm = await makeSession(runtime, [probe.ext]);
 	let sessionFile: string | undefined;
@@ -609,7 +612,7 @@ async function phaseV7() {
 
 // ---------- V8：关闭重开后对离线变化补投一次、重开不重复（真 session_start + 真 appendEntry） ----------
 
-async function phaseV8(runtime: InstanceType<typeof ModelRuntime>) {
+async function phaseV8(runtime: Runtime) {
 	const root = await mkdtemp(join(tmpdir(), "percho-smoke-cw-v8-"));
 	const project = join(root, "project");
 	const sessionsDir = join(root, "sessions");
