@@ -37,6 +37,8 @@ jobs:
             platform: mac
             arch: arm64
     runs-on: ${{ matrix.os }}
+    # arm64 macOS 池容量受限：有机器时照常跑，拿不到机器不阻塞 check。
+    continue-on-error: ${{ matrix.platform == 'mac' && matrix.arch == 'arm64' }}
     # 与 Release 保持一致：关闭证书自动发现，仍按 mac.identity="-" 使用 Ad-hoc 签名。
     env:
       CSC_IDENTITY_AUTO_DISCOVERY: "false"
