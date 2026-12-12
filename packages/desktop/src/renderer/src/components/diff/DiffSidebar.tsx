@@ -152,8 +152,8 @@ export function DiffSidebar() {
 		if (card instanceof HTMLDetailsElement && bodyRef.current) {
 			card.open = true;
 			const bodyEl = bodyRef.current;
-			// 局部计算并平滑滚动 body 内部的 scrollTop，绝对不调用全局穿透的 card.scrollIntoView()，
-			// 彻底杜绝侧栏在 translate3d 动画期间导致外层主窗口发生灾难性的横向 scrollLeft 漂移！
+			// 只算并滚动 body 内部的 scrollTop：card.scrollIntoView() 会连带滚动所有祖先容器（含主布局），
+			// 侧栏参与布局时容易把外层横向位置一起拖偏。
 			const cardRect = card.getBoundingClientRect();
 			const bodyRect = bodyEl.getBoundingClientRect();
 			const targetTop =
@@ -167,9 +167,6 @@ export function DiffSidebar() {
 			card.classList.add("jump-flash");
 			setTimeout(() => card.classList.remove("jump-flash"), 1200);
 		}
-		// 严防外层主布局容器发生哪怕 1 像素的 scrollLeft 漂移，在此强制归零
-		const appRoot = document.querySelector<HTMLElement>(".app-layout-root");
-		if (appRoot && appRoot.scrollLeft !== 0) appRoot.scrollLeft = 0;
 		clearDiffFocus();
 	}, [diffFocus, visibleTurns, clearDiffFocus, view, setView, setScope]);
 

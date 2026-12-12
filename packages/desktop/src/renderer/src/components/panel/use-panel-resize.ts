@@ -22,10 +22,12 @@ function readInitialWidth(): number {
 /**
  * 右侧栏宽度拖拽（左侧把手，向右拉变宽）：宽度记忆 + 指针捕获 + 取消路径收尾。
  * 取消路径必须覆盖 pointercancel / lostpointercapture / window blur——否则窗口外松手会永久停在拖动态。
+ * 宽度只在收尾时落盘一次：拖动期间每帧写 localStorage 是同步 IO，没必要。
  */
 export function usePanelResize() {
 	const [width, setWidth] = useState(readInitialWidth);
-	const [resizing, setResizing] = useState(false);
+	/** 最新宽度（拖动中每帧更新，收尾时统一落盘） */
+	const widthRef = useRef(width);
 	const draggingRef = useRef(false);
 	const startXRef = useRef(0);
 	const startWidthRef = useRef(0);
@@ -36,7 +38,7 @@ export function usePanelResize() {
 		if (!draggingRef.current) return;
 		draggingRef.current = false;
 		document.body.style.cursor = "";
-		setResizing(false);
+		localStorage.setItem(WIDTH_KEY, String(widthRef.current));
 		const pointerId = pointerIdRef.current;
 		pointerIdRef.current = null;
 		if (handleRef.current && pointerId !== null && handleRef.current.hasPointerCapture(pointerId)) {
@@ -64,7 +66,6 @@ export function usePanelResize() {
 			startWidthRef.current = width;
 			e.currentTarget.setPointerCapture(e.pointerId);
 			document.body.style.cursor = "col-resize";
-			setResizing(true);
 			e.preventDefault();
 		},
 		[width],
@@ -78,15 +79,14 @@ export function usePanelResize() {
 				return;
 			}
 			const nextWidth = clampWidth(startWidthRef.current + (startXRef.current - e.clientX));
+			widthRef.current = nextWidth;
 			setWidth(nextWidth);
-			localStorage.setItem(WIDTH_KEY, String(nextWidth));
 		},
 		[finishResize],
 	);
 
 	return {
 		width,
-		resizing,
 		handleRef,
 		handleProps: {
 			onPointerDown,

@@ -1,8 +1,6 @@
 import { useUiStore } from "../../stores/ui";
-import { ArtifactsDrawer } from "../artifacts/ArtifactsDrawer";
-import { DiffSidebar } from "../diff/DiffSidebar";
-import { GitLens } from "../git-lens/GitLens";
 import { PanelShell } from "./PanelShell";
+import { RIGHT_PANEL_TABS } from "./right-panel-tabs";
 
 /**
  * 右侧栏统一入口：一个外壳 + 三个 tab，与主区域并列（不是浮层）。
@@ -15,6 +13,8 @@ export function RightPanel() {
 	const setTab = useUiStore((s) => s.setRightPanelTab);
 	const close = useUiStore((s) => s.closeRightPanel);
 	const artifactsExpanded = useUiStore((s) => s.artifactsExpanded);
+	// tab → 组件由唯一真源决定，这里不再维护第二份映射
+	const ActivePanel = RIGHT_PANEL_TABS.find((def) => def.key === tab)?.Component;
 
 	return (
 		<PanelShell
@@ -24,7 +24,7 @@ export function RightPanel() {
 			onClose={close}
 			expanded={tab === "artifacts" && artifactsExpanded}
 		>
-			{open ? tab === "changes" ? <DiffSidebar /> : tab === "git" ? <GitLens /> : <ArtifactsDrawer /> : null}
+			{open && ActivePanel ? <ActivePanel /> : null}
 		</PanelShell>
 	);
 }
