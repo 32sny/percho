@@ -94,6 +94,18 @@ describe("deriveProjects", () => {
 		const out = deriveProjects({ allSessions, addedProjects });
 		expect(out.map((p) => p.cwd)).toEqual(["/b", "/a", "/c"]);
 	});
+	it("projectNames 只覆盖显示名：cwd 分组与顺序不变，空值回落到目录末级名", () => {
+		const allSessions = [session("/a", 100), session("/b", 200)];
+		const out = deriveProjects({
+			allSessions,
+			addedProjects: [],
+			projectNames: { "/a": "我的项目", "/b": "   " },
+		});
+		expect(out.map((p) => [p.cwd, p.name])).toEqual([
+			["/b", "b"],
+			["/a", "我的项目"],
+		]);
+	});
 });
 
 describe("deriveProjects · 日常空间隔离", () => {
@@ -493,5 +505,21 @@ describe("deleteProject（移除项目保留会话）", () => {
 
 		useProjectsStore.setState({ hiddenProjects: [] });
 		expect(deriveProjects(useProjectsStore.getState()).map((p) => p.cwd)).toEqual(["/proj"]);
+	});
+
+	it("renameProject 只写显示名偏好：落 localStorage、不改 cwd，清空即回落目录名", () => {
+		useProjectsStore.setState({ projectNames: {} });
+
+		useProjectsStore.getState().renameProject("/proj", "  我的工程  ");
+		expect(useProjectsStore.getState().projectNames).toEqual({ "/proj": "我的工程" });
+		expect(JSON.parse(localStorage.getItem("pi-desktop.projectNames") ?? "{}")).toEqual({
+			"/proj": "我的工程",
+		});
+		const renamed = deriveProjects(useProjectsStore.getState());
+		expect(renamed.map((p) => [p.cwd, p.name])).toEqual([["/proj", "我的工程"]]);
+
+		useProjectsStore.getState().renameProject("/proj", "   ");
+		expect(useProjectsStore.getState().projectNames).toEqual({});
+		expect(deriveProjects(useProjectsStore.getState()).map((p) => p.name)).toEqual(["proj"]);
 	});
 });

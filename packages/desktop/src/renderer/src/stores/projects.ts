@@ -20,6 +20,11 @@ const ADDED_KEY = "pi-desktop.projects";
  * 项目本身是由会话 cwd 派生的，所以不隐藏就会因为会话还在而重新出现。
  */
 const HIDDEN_KEY = "pi-desktop.hiddenProjects";
+/**
+ * 项目显示名覆盖（cwd → 自定义名）。项目本身由会话 cwd 派生、没有实体表，所以改名只存这一层
+ * "显示偏好"，**不动磁盘目录**：会话 cwd、历史记录、运行中进程全部照旧。
+ */
+const NAMES_KEY = "pi-desktop.projectNames";
 
 function loadStringList(key: string): string[] {
 	try {
@@ -37,6 +42,22 @@ function loadAddedProjects(): string[] {
 
 function loadHiddenProjects(): string[] {
 	return loadStringList(HIDDEN_KEY);
+}
+
+function loadProjectNames(): Record<string, string> {
+	try {
+		const raw = localStorage.getItem(NAMES_KEY);
+		const parsed = raw ? (JSON.parse(raw) as unknown) : null;
+		if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+		const names: Record<string, string> = {};
+		for (const [cwd, name] of Object.entries(parsed as Record<string, unknown>)) {
+			// 空串/纯空白等于「没改名」，不写进表，否则会盖掉目录末级名
+			if (typeof name === "string" && name.trim()) names[cwd] = name.trim();
+		}
+		return names;
+	} catch {
+		return {};
+	}
 }
 
 export interface ProjectEntry {
@@ -61,6 +82,8 @@ interface ProjectsStore {
 	addedProjects: string[];
 	/** 已从侧栏移除的项目（仅隐藏；会话历史保留） */
 	hiddenProjects: string[];
+	/** 项目显示名覆盖（cwd → 自定义名；只改展示，不动磁盘目录） */
+	projectNames: Record<string, string>;
 	selectedCwd: string | null;
 	search: string;
 	loading: boolean;
@@ -88,6 +111,8 @@ interface ProjectsStore {
 	deleteProject: (cwd: string) => Promise<boolean>;
 	/** 从历史会话打开并切回聊天视图；若已在内存里则直接切换。**用户入口**：真正打开成功后才记入工作区 */
 	openSession: (session: SessionMeta) => Promise<void>;
+	/** 改项目显示名（空/空白 = 清除覆盖，回到目录末级名）；只写 localStorage，不碰磁盘 */
+	renameProject: (cwd: string, name: string) => void;
 }
 
 /**
@@ -116,6 +141,7 @@ export const useProjectsStore = create<ProjectsStore>((set, get) => {
 		allSessions: [],
 		addedProjects: loadAddedProjects(),
 		hiddenProjects: loadHiddenProjects(),
+		projectNames: loadProjectNames(),
 		selectedCwd: null,
 		search: "",
 		loading: false,
@@ -226,6 +252,15 @@ export const useProjectsStore = create<ProjectsStore>((set, get) => {
 			}
 		},
 
+		renameProject: (cwd, name) => {
+			const trimmed = name.trim();
+			const names = { ...get().projectNames };
+			if (trimmed) names[cwd] = trimmed;
+			else delete names[cwd];
+			localStorage.setItem(NAMES_KEY, JSON.stringify(names));
+			set({ projectNames: names });
+		},
+
 		deleteProject: async (cwd) => {
 			// 内置日常空间不可删（侧栏本就不渲染删除钮，这里兜底防 IPC 重放等旁路）
 			if (isDailyCwd(cwd)) return false;
@@ -302,14 +337,19 @@ useSessionsStore.subscribe((state, prev) => {
 
 /** 项目列表 = 有历史会话的目录 ∪ 手动添加的目录（日常空间 cwd 除外，它在侧栏单独钉顶）；手动添加的按添加时间倒排（最新在前），未添加过的按最后活动排后 */
 export function deriveProjects(
-	state: Pick<ProjectsStore, "allSessions" | "addedProjects"> & { hiddenProjects?: string[] },
+	state: Pick<ProjectsStore, "allSessions" | "addedProjects"> & {
+		hiddenProjects?: string[];
+		/** 显示名覆盖（缺省 = 全部用目录末级名） */
+		projectNames?: Record<string, string>;
+	},
 ): ProjectEntry[] {
 	const hidden = new Set(state.hiddenProjects ?? []);
+	const displayName = (cwd: string) => state.projectNames?.[cwd]?.trim() || pathLastSegment(cwd) || cwd;
 	const byCwd = new Map<string, ProjectEntry>();
 	for (const session of state.allSessions) {
 		if (!session.cwd || isDailyCwd(session.cwd)) continue;
 		if (hidden.has(session.cwd)) continue;
-		const name = pathLastSegment(session.cwd) ?? session.cwd;
+		const name = displayName(session.cwd);
 		const modified = session.modifiedAt ?? session.createdAt;
 		const existing = byCwd.get(session.cwd);
 		if (existing) {
@@ -335,7 +375,7 @@ export function deriveProjects(
 		} else {
 			byCwd.set(cwd, {
 				cwd,
-				name: pathLastSegment(cwd) ?? cwd,
+				name: displayName(cwd),
 				sessionCount: 0,
 				lastActive: 0,
 				addedIndex: idx,

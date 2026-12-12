@@ -474,6 +474,10 @@ export const zh = {
 		pin: "置顶",
 		unpin: "取消置顶",
 		removeProject: "移除项目",
+		editProject: "编辑项目",
+		projectName: "项目名",
+		sourceFolders: "源文件夹",
+		removeLocalProject: "移除本地项目",
 		removeProjectTitle: "移除 {name}？",
 		removeProjectDesc:
 			"移除后该项目会从侧栏、项目选择与会话搜索中隐藏；会话历史与草稿保留，重新添加同一目录即可恢复。你电脑上的项目文件不受影响。",
@@ -485,6 +489,12 @@ export const zh = {
 		noSessions: "暂无会话",
 		/** 每组末尾「显示更多」按钮（每次多显示 16 条） */
 		showMore: "显示更多",
+	},
+	projectHover: {
+		/** 项目悬停卡统计行：会话总数 / 等待审批或应答 / 正在运行 */
+		chatCount: "{count} 次聊天",
+		attentionCount: "{count} 个等待中",
+		workingCount: "{count} 个活跃聊天",
 	},
 	sessionHover: {
 		keyboardHint: "聚焦后按 Tab 查看会话详情，Esc 关闭。",

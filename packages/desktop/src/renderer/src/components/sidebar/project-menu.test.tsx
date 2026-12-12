@@ -15,6 +15,16 @@ describe("projectMenuItems", () => {
 		expect(withRemove.find((i) => i.key === "remove")).toMatchObject({ danger: true, separatorBefore: true });
 	});
 
+	it("给了 onEdit 才出「编辑项目」，位置在置顶之后、不复危险项", () => {
+		const ops = { pinned: false, onTogglePin: vi.fn(), onEdit: vi.fn(), onRemove: vi.fn() };
+		const items = projectMenuItems(t, ops);
+		expect(items.map((i) => i.key)).toEqual(["pin", "edit", "remove"]);
+		expect(items.find((i) => i.key === "edit")?.icon).toBeTruthy();
+		items.find((i) => i.key === "edit")?.onSelect?.();
+		expect(ops.onEdit).toHaveBeenCalledTimes(1);
+		expect(ops.onRemove).not.toHaveBeenCalled();
+	});
+
 	it("给了 onReveal + 标签才出「在文件管理器打开」，且每项都带图标", () => {
 		const reveal = revealCopy("win32");
 		const items = projectMenuItems(t, {

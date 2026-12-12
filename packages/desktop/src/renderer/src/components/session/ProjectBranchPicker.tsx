@@ -39,11 +39,13 @@ function ProjectPicker() {
 	const allSessions = useProjectsStore((s) => s.allSessions);
 	const addedProjects = useProjectsStore((s) => s.addedProjects);
 	const hiddenProjects = useProjectsStore((s) => s.hiddenProjects);
+	const projectNames = useProjectsStore((s) => s.projectNames);
 	const projects = useMemo(
-		() => deriveProjects({ allSessions, addedProjects, hiddenProjects }),
-		[allSessions, addedProjects, hiddenProjects],
+		() => deriveProjects({ allSessions, addedProjects, hiddenProjects, projectNames }),
+		[allSessions, addedProjects, hiddenProjects, projectNames],
 	);
-	const name = cwd ? pathLastSegment(cwd) : undefined;
+	// 顶栏项目名与左栏同源：改过显示名的项目不能一处新名一处目录名
+	const name = cwd ? (projects.find((p) => p.cwd === cwd)?.name ?? pathLastSegment(cwd)) : undefined;
 	const daily = isDailyCwd(cwd);
 	// 模块缓存（load() 已 await 初始化；空态 EmptyState 挂载即触发 load）
 	const dailyDir = getDailyDirCached();

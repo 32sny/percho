@@ -76,22 +76,6 @@ const UNAVAILABLE_LABEL: Record<
 	unsafe_projection: "sessionHover.unavailable.unsafeProjection",
 };
 
-/**
- * 用户主目录前缀折叠成 `~`：Windows `C:\Users\x` / `C:/Users/x`、Unix `/home/x`、`/Users/x`、`/root`。
- * 渲染端拿不到 os.homedir()，按真实路径形态判断；只影响展示，完整路径不写进 title/aria。
- */
-export function compactHomePath(cwd: string): string {
-	const trimmed = cwd.trim();
-	if (!trimmed) return "";
-	const folded = trimmed.replace(
-		/^(?:[A-Za-z]:[\\/]Users[\\/][^\\/]+|\/home\/[^/]+|\/Users\/[^/]+|\/root)(?=[\\/]|$)/,
-		"~",
-	);
-	// 折叠后统一成 `/`：Windows 的 cwd 是反斜杠，否则会显示成 `~\Desktop\Percho`（原型是 `~/Desktop/Percho`）。
-	// 仅影响展示，该字符串不参与导航，也不写进 title/aria。
-	return folded.startsWith("~") ? folded.replace(/\\/g, "/") : folded;
-}
-
 /** 模型只展示最后一段（`provider/modelId` → `modelId`），标签本身不含分隔符时原样显示。 */
 export function compactModelLabel(model: string | undefined): string | undefined {
 	if (!model) return undefined;
@@ -168,8 +152,6 @@ export function SessionHoverCard({
 			? `${session.model.provider}/${session.model.modelId}`
 			: (session.modelLabel ?? preview?.model),
 	);
-	// 目录只作展示，路径不进 DOM title/aria。
-	const cwd = compactHomePath(session.cwd);
 	const formatter = useMemo(
 		() =>
 			new Intl.DateTimeFormat(language === "zh" ? "zh-CN" : "en", {
@@ -382,14 +364,6 @@ export function SessionHoverCard({
 							·
 						</span>
 						<span className="min-w-0 truncate font-mono text-ink-dim">{model}</span>
-					</>
-				)}
-				{cwd && (
-					<>
-						<span aria-hidden="true" className="shrink-0">
-							·
-						</span>
-						<span className="min-w-0 truncate font-mono">{cwd}</span>
 					</>
 				)}
 			</p>

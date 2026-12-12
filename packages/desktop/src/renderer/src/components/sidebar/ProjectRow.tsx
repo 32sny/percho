@@ -1,12 +1,15 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { getPi } from "../../api";
 import { useT } from "../../i18n";
+import { useProjectsStore } from "../../stores/projects";
 import { pushToast } from "../../stores/toasts";
 import { CoffeeIcon, EditIcon, FolderIcon, FolderOpenIcon, MoreIcon, PinIcon } from "../icons";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { ContextMenu } from "../ui/ContextMenu";
 import { revealCopy } from "../ui/FilePathMenu";
 import type { MenuAnchor } from "../ui/place-menu";
+import { EditProjectDialog } from "./EditProjectDialog";
+import { ProjectHoverCard, useProjectHover } from "./ProjectHoverCard";
 import { projectMenuItems } from "./ProjectMenu";
 
 /**
@@ -23,6 +26,10 @@ import { projectMenuItems } from "./ProjectMenu";
  * 图标槽：folder/folder-open/咖啡/图钉/箭头都装在 **16×16 固定容器**里居中
  * （v6 定稿）：图标自身宽度不同曾把标题顶得左右跳，现在文字 x 恒定；会话行缩进 6+16+8=30 也不变。
  * 字号：项目名/日常名 14px/500（行高 34），见画板 E 的 v6 表。
+ *
+ * 项目悬停详情（对齐 Codex）：hover 300ms 弹 `ProjectHoverCard`（会话统计 / 目录 / 编辑项目入口），
+ * 移开 200ms 收起（进入卡片则取消计时）。只服务项目行 —— 日常行没有目录、统计与项目管理语义；
+ * 键盘可达性走 «⋯» 里的「编辑项目」，不靠 hover 也能改名。
  */
 export function ProjectRow({
 	label,
@@ -35,6 +42,7 @@ export function ProjectRow({
 	onTogglePin,
 	onRemove,
 	cwd,
+	sessionIds = [],
 }: {
 	label: string;
 	kind: "daily" | "project";
@@ -44,6 +52,8 @@ export function ProjectRow({
 	pinned?: boolean;
 	/** 会话总数（只有项目组传）：移除确认文案里的真实条数 */
 	totalSessions?: number;
+	/** 项目下会话 id（只有项目组传）：悬停卡用它数「等待中 / 活跃」 */
+	sessionIds?: readonly string[];
 	onToggle: () => void;
 	/** 在该分组 cwd 下打开全局唯一 draft；日常与项目都有 */
 	onNewSession: () => void;
@@ -56,8 +66,14 @@ export function ProjectRow({
 	const reveal = revealCopy(getPi().platform);
 	const [anchor, setAnchor] = useState<MenuAnchor | null>(null);
 	const [confirming, setConfirming] = useState(false);
+	const [editing, setEditing] = useState(false);
+	const rowRef = useRef<HTMLButtonElement>(null);
+	const cardRef = useRef<HTMLDivElement>(null);
+	const renameProject = useProjectsStore((state) => state.renameProject);
 	const togglePin = onTogglePin;
 	const remove = onRemove;
+	// 悬停卡只服务项目行（日常行没有目录与项目管理语义）
+	const hover = useProjectHover(kind === "project" && !!cwd);
 	const icon =
 		kind === "daily" ? (
 			<CoffeeIcon size={16} />
@@ -69,13 +85,22 @@ export function ProjectRow({
 	return (
 		<div className="group/row relative">
 			<button
+				ref={rowRef}
 				type="button"
 				aria-expanded={expanded}
 				title={label}
 				className={`flex h-[34px] w-full items-center gap-2 rounded-[7px] px-1.5 pr-12 text-ui-14 text-ink-2 group-hover/row:bg-hover group-hover/row:text-ink ${
 					expanded ? "text-ink" : ""
 				}`}
-				onClick={onToggle}
+				onClick={() => {
+					hover.close();
+					onToggle();
+				}}
+				onPointerEnter={(event) => {
+					// 触屏/触控笔不弹卡：那里没有 hover 语义，会在点击前闪一下
+					if (event.pointerType === "mouse") hover.scheduleOpen();
+				}}
+				onPointerLeave={() => hover.scheduleClose()}
 			>
 				<span className="grid h-4 w-4 shrink-0 place-items-center" aria-hidden="true">
 					{icon}
@@ -95,6 +120,7 @@ export function ProjectRow({
 						className="flex h-5 w-5 items-center justify-center rounded-md text-ink-dim hover:bg-hover hover:text-ink focus-visible:text-ink"
 						onClick={(e) => {
 							// 锚在**指针点**：菜单落在点击处右下方（placeMenu 会在贴右缘时自动左翻）
+							hover.close();
 							setAnchor({ left: e.clientX, top: e.clientY, width: 0, height: 0 });
 						}}
 					>
@@ -116,6 +142,12 @@ export function ProjectRow({
 					items={projectMenuItems(t, {
 						pinned,
 						onTogglePin: togglePin,
+						onEdit: hover.eligible
+							? () => {
+									hover.close();
+									setEditing(true);
+								}
+							: undefined,
 						onReveal: cwd
 							? () => {
 									void getPi()
@@ -127,6 +159,56 @@ export function ProjectRow({
 						onRemove: remove ? () => setConfirming(true) : undefined,
 					})}
 					onClose={() => setAnchor(null)}
+				/>
+			)}
+			{hover.open && cwd && rowRef.current && !editing && !confirming && (
+				<ProjectHoverCard
+					cwd={cwd}
+					label={label}
+					pinned={pinned}
+					totalSessions={totalSessions}
+					sessionIds={sessionIds}
+					anchor={rowRef.current}
+					cardRef={cardRef}
+					onEdit={() => {
+						hover.close();
+						setEditing(true);
+					}}
+					onTogglePin={
+						togglePin
+							? () => {
+									togglePin();
+									// 置顶会重排项目顺序，行被挪走 → 卡跟着关（留着就会悬空）
+									hover.close();
+								}
+							: undefined
+					}
+					onClose={hover.close}
+					onKeepOpen={hover.cancel}
+					onRelease={hover.scheduleClose}
+					onFocus={hover.cancel}
+					onBlur={(event) => {
+						if (!event.currentTarget.contains(event.relatedTarget)) hover.scheduleClose();
+					}}
+				/>
+			)}
+			{editing && cwd && (
+				<EditProjectDialog
+					label={label}
+					cwd={cwd}
+					onCancel={() => setEditing(false)}
+					onSave={(name) => {
+						renameProject(cwd, name);
+						setEditing(false);
+					}}
+					onRemove={
+						remove
+							? () => {
+									setEditing(false);
+									setConfirming(true);
+								}
+							: undefined
+					}
 				/>
 			)}
 			{confirming && remove && (

@@ -122,6 +122,8 @@ export type SidebarNavigationInput = {
 	addedProjects: string[];
 	/** 已从侧栏移除的项目（`projects.hiddenProjects`）：只隐藏导航，会话历史仍在 */
 	hiddenProjects?: string[];
+	/** 项目显示名覆盖（`projects.projectNames`）：只改展示，不影响分组与路径 */
+	projectNames?: Record<string, string>;
 	search: string;
 	activeCwd: string | null;
 	pinnedSessions: readonly string[];
@@ -249,6 +251,7 @@ export function deriveSidebarNavigation(input: SidebarNavigationInput): SidebarG
 			allSessions: sessions,
 			addedProjects: input.addedProjects,
 			hiddenProjects: input.hiddenProjects,
+			projectNames: input.projectNames,
 		}),
 		search: input.search,
 		activeCwd: input.activeCwd,

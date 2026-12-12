@@ -490,6 +490,10 @@ export const en: Messages = {
 		pin: "Pin",
 		unpin: "Unpin",
 		removeProject: "Remove project",
+		editProject: "Edit project",
+		projectName: "Project name",
+		sourceFolders: "Source folders",
+		removeLocalProject: "Remove local project",
 		removeProjectTitle: "Remove {name}?",
 		removeProjectDesc:
 			"This hides the project from the sidebar, project pickers and session search. Session history and drafts are kept — re-add the same folder to restore it. Files on your computer stay untouched.",
@@ -502,6 +506,11 @@ export const en: Messages = {
 		noSessions: "No sessions",
 		/** Per-group "show more" button at the end of the list (16 more rows each click) */
 		showMore: "Show more",
+	},
+	projectHover: {
+		chatCount: "{count} chats",
+		attentionCount: "{count} waiting",
+		workingCount: "{count} active",
 	},
 	sessionHover: {
 		keyboardHint: "When focused, press Tab for session details; Escape closes them.",

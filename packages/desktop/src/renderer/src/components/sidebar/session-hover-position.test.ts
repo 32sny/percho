@@ -56,6 +56,15 @@ describe("会话悬停卡定位", () => {
 		).toBe(SESSION_HOVER_WIDTH);
 	});
 
+	it("项目卡传自己的宽度（380）：不被会话卡的 348 夹回去", () => {
+		expect(
+			positionSessionHoverCard(row, { width: 380, height: 160 }, { width: 1200, height: 800 }, 380).width,
+		).toBe(380);
+		expect(
+			positionSessionHoverCard(row, { width: 900, height: 160 }, { width: 1200, height: 800 }, 380).width,
+		).toBe(380);
+	});
+
 	it("零尺寸与极小视口不产生负尺寸或非有限坐标", () => {
 		for (const viewport of [
 			{ width: 0, height: 0 },

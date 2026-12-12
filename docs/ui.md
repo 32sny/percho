@@ -73,16 +73,33 @@
   - 技能引用：`color: var(--color-skill-reference-ink)` + `background: var(--color-skill-reference-bg)`（深浅主题均在 `globals.css` 定义）。
 - 含结构化 `document` 的用户消息沿用 `UserMessageText` 折叠阈值与「显示更多」交互；旧历史无 `perchoInput` 时保持纯文本与 `@` 芯片展示，不把普通 `@path` 伪造为结构化引用。
 
+## 侧栏栅格（左栏对齐的唯一口径）
+
+- 一列到底：容器 `px-2`（8）+ 行 `px-1.5`（6）= 行左缘 14；前置图标统一放进 **16×16 槽**（`grid size-4 place-items-center`）；图标槽与文字 `gap-2`（8）→ **文字左缘恒为 38**。
+- 适用范围：新会话入口、搜索框、协作频道、日常聊天/项目行、会话行。区块标题（「项目」）无图标，左缘对齐 14。
+- 不得再引入第四套内边距：此前头部（`px-2.5`+`px-2` → 18/43）、频道行（`px-2` → 16/40）、项目行（`px-1.5` → 14/38）三套并存，越往下越左偏 2–4px，看上去就是「有点不齐」。
+
 ## 会话悬停卡（SESSION-HOVER-01）
 
 - 浮层无边框、无关闭 `×`：`rounded-xl bg-surface p-3.5 shadow-pop`，整卡不挂固定滚动条；Esc / 移开仍由 Provider 关闭，卡片内只留复制幽灵钮（`Tooltip` + `align="end"`，不用原生 `title`）。
-- 标题完整不截断（`text-ui-13 font-medium leading-[1.48]`）；下一行单行元信息 `text-ui-11 font-mono text-ink-faint`：状态 glyph + 文案 · 模型尾段 · 目录。模型只显示 `modelId`，目录把主目录折叠成 `~` 并统一 `/`，完整路径不写进 title/aria。
+- 标题完整不截断（`text-ui-13 font-medium leading-[1.48]`）；下一行单行元信息 `text-ui-11 font-mono text-ink-faint`：状态 glyph + 文案 · 模型尾段。模型只显示 `modelId`。
+- **目录不进会话卡**：路径已由项目悬停卡展示，这里再列一遍只是重复噪声（同名项目靠标题与首问区分）。
 - 首问是 `rounded-lg bg-hover` 胶囊（原型 chip-bg = `#f4f4f5`，项目没有 `surface-2` token，不要用 `bg-surface-2`）：左侧 11px 固定标签，右侧 `text-ui-115 text-ink-dim` 单行截断；与已保存标题相同或 `empty` 时不重复渲染。
 - 关系区默认收起：`.fade-rule` → 全量角色胶囊（`size-1.5` glyph + `Agent ×N`，胶囊同用 `bg-hover`）→ 右侧「全部 N ▾」→ 最新 1 条直达行。角色计数由后端在分页 slice 之前对全量有效子会话聚合，前端不重算 `hidden` / `total`。
 - 点「全部 N」原地展开：`grid-cols-[64px_1fr_14px]` 的 24px 单行三列（状态 / Agent / 摘要截断 / ↗），滚动区 `max-h-36 overflow-y-auto` + `.edge-fade` + `useEdgeFade`；「显示更多 (N)」继续分页，「收起」回默认态，文案与 `aria-expanded` 同步。
 - 底部时间栏 `text-ui-11 font-mono text-ink-faint`：左创建、右最后活动；无有效时间不渲染该行、不伪造。
 - 承接定稿原型的固定尺寸只有 `leading-[1.48]`、`grid-cols-[64px_1fr_14px]` 与列表行 7px 状态点（`size-1.75`），元信息行状态点是 6px 空心环（`size-1.5 border-[1.25px] border-border-strong`）；未新增色值或字号档。
 - 实机像素验收：`node scripts/verify-session-hover-pixels.mjs`（真实 Electron + 构建 CSS，与定稿原型并排截图 + 计算样式对比，产物在 `.local/design/session-hover/verify/`）。
+
+## 项目悬停卡与编辑项目（PROJECT-HOVER-01）
+
+- **悬停项目行 300ms 出卡**，移开 200ms 收，指针/焦点进卡取消关闭计时；触屏 `pointerType` 不弹（那里没有 hover 语义）。位置与会话卡共用 `positionSessionHoverCard`（右侧优先、贴边左翻；第四参 `maxWidth` 传本卡宽度），视觉同用无边框 `rounded-xl bg-surface shadow-pop`，**宽度 380**（要放得下完整窗口路径；路径行 11px UI 字体，不用 mono —— 等宽下长项目名仍会被截）。
+- 卡片顺序对齐 Codex：名称（`text-ui-15 font-medium`，完整不截断）+ **右上角常显置顶按钮**（`PinIcon` 13px，`aria-pressed`，未置顶 `ink-faint`、已置顶 `ink-2`；点一下置顶/取消置顶并关卡——置顶会重排顺序，留着会失锚）→ 统计行 `text-ui-12 text-ink-faint`：前置 12px 空心圆 glyph + 「N 次聊天 · N 个等待中 · N 个活跃聊天」→ `.fade-rule` → 目录行（`FolderIcon` + **完整窗口路径** mono，不折叠成 `~`）→ `.fade-rule` → 「编辑项目」入口（`GearIcon` 13px + `text-ui-13`）。
+- **统计只数真实运行态**：等待中 = 有权限/对话待应答，活跃 = 工作中；审批优先、同一会话不重复计两个数。未加载的历史会话没有状态可推断，只进「N 次聊天」总数。
+- **目录只在项目卡出现**：会话悬停卡不重复 cwd；项目卡给的是原样完整路径（该卡是全局唯一展示目录的地方）。
+- 项目行 «⋯» 同步提供「编辑项目」（`PencilIcon`，键盘可达，不靠 hover）；菜单顺序：置顶 / 编辑项目 / 在文件资源管理器打开 / 移除项目。
+- **编辑弹窗**（`EditProjectDialog`）`w-[392px] rounded-2xl bg-surface shadow-dialog`：项目名输入（`bg-hover` 填充、打开即聚焦全选、Enter 保存）+ 只读「源文件夹」（当前唯一 cwd；**不提供添加文件夹**——项目模型是一项目一目录，假入口比缺入口更糟）+ 左侧「移除本地项目」（`bg-err/10 text-err`，实际确认仍走既有 `ConfirmDialog`）+ 取消 / 保存。
+- **改名只改显示名**：写 `pi-desktop.projectNames`（cwd → 名称）这一层显示偏好，磁盘目录、会话 cwd、草稿、工作区全不动；清空输入 = 清覆盖、回到目录末级名。左栏项目行、顶栏项目选择器、移除确认文案共用同一份派生名。
 
 ## 消息与图片的特殊边界
 

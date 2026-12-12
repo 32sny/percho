@@ -215,7 +215,7 @@ describe("悬停卡信息与可访问结构（SSR，非视觉验收）", () => {
 	] as const)("%s 仅 inline 降级，保留标题与基础详情", (reason) => {
 		const html = render(meta(), { status: "unavailable", sessionId: "A", reason });
 		expect(html).toContain("已保存的标题");
-		expect(html).toContain("C:/项目/完整目录");
+		expect(html).toContain("data-session-hover-status=");
 		expect(html).toContain('role="status"');
 		expect(html).toContain("首条提问");
 		expect(html).not.toContain('role="alert"');
@@ -233,25 +233,16 @@ describe("悬停卡信息与可访问结构（SSR，非视觉验收）", () => {
 		expect(render(meta({ modelLabel: "已有模型标签" }))).toContain("已有模型标签");
 	});
 
-	it("未加载历史会话用 preview.model，主目录折叠为 ~ 且元信息单行", () => {
+	it("未加载历史会话用 preview.model；目录不再进卡片（项目悬停卡已负责路径）", () => {
 		const html = render(
 			meta({ cwd: "C:/Users/Administrator/Desktop/Percho", name: "标题", modelLabel: undefined }),
 			{ ...preview("提问"), model: "anthropic/claude-opus-4-6" },
 		);
 		expect(html).toContain("claude-opus-4-6");
 		expect(html).not.toContain("anthropic/");
-		expect(html).toContain("~/Desktop/Percho");
+		// 会话卡不重复项目卡已展示的目录：折叠值与原始路径都不该出现在这里
+		expect(html).not.toContain("~/Desktop/Percho");
 		expect(html).not.toContain("C:/Users/Administrator");
-		// 完整路径不进 title/aria（只用文本节点展示折叠结果）
-		expect(html).not.toContain('title="C:');
-		expect(html).not.toContain('aria-label="C:');
-	});
-
-	it("Windows 反斜杠目录同样折叠为 ~/…，不显示成 ~\\\\…", () => {
-		const html = render(
-			meta({ cwd: "C:\\Users\\Administrator\\Desktop\\Percho", name: "标题", modelLabel: undefined }),
-		);
-		expect(html).toContain("~/Desktop/Percho");
 		expect(html).not.toContain("C:\\Users");
 	});
 

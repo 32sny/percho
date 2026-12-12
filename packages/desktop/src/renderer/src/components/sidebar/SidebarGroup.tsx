@@ -46,6 +46,8 @@ export function SidebarGroup({
 	const sessionMenu = useSessionMenu();
 	const expanded = batching.isExpanded(group.key, group.expanded);
 	const moreClicks = batching.moreClicks(group.key);
+	// 悬停卡的「等待中 / 活跃」只数本项目当前投影里的真实运行态，不额外发请求
+	const sessionIds = group.sessions.map((item) => item.session.sessionId);
 	const openNewSession = () => {
 		activateNewSessionDraftForCwd(group.cwd);
 		requestAnimationFrame(() => window.dispatchEvent(new CustomEvent(COMPOSER_FOCUS_EVENT)));
@@ -63,6 +65,7 @@ export function SidebarGroup({
 				onTogglePin={onTogglePin ? () => onTogglePin(group.cwd) : undefined}
 				onRemove={onRemove}
 				cwd={group.kind === "project" ? group.cwd : undefined}
+				sessionIds={sessionIds}
 			/>
 			<div
 				data-sidebar-group-content={expanded ? "expanded" : "collapsed"}
