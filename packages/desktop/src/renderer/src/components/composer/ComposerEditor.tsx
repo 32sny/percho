@@ -73,6 +73,8 @@ const EditorBridge = forwardRef<
 	ref,
 ) {
 	const contentEditableRef = useRef<HTMLDivElement>(null);
+	/** 内容变化时重测高度（ResizeObserver 只看得到盒子尺寸，看不到内容变高） */
+	const measureRef = useRef<(() => void) | null>(null);
 	const latest = useRef({ onChange, onSelectionChange });
 	latest.current = { onChange, onSelectionChange };
 
@@ -138,14 +140,34 @@ const EditorBridge = forwardRef<
 	useLayoutEffect(() => {
 		const element = contentEditableRef.current;
 		if (!element) return;
-		const resize = () => {
+		let frame = 0;
+		const measure = () => {
+			// 容器隐藏（切到频道视图、面板动画中 display:none）时 scrollHeight 不可信：
+			// 此时写高度会把错值钉在 200px 上限上，等可见/尺寸变化后再量。
+			if (element.offsetParent === null) return;
+			const next = `${Math.min(element.scrollHeight, 200)}px`;
+			// 值没变就不写：本 ResizeObserver 观察的正是自己，无条件写高度会形成自反馈循环
+			// （auto → 高度变 → 回调 → 再写 auto），循环被打断时就可能停在一个错的高度上。
+			if (element.style.height === next) return;
 			element.style.height = "auto";
-			element.style.height = `${Math.min(element.scrollHeight, 200)}px`;
+			element.style.height = next;
 		};
-		const observer = new ResizeObserver(resize);
+		const schedule = () => {
+			if (frame) return;
+			frame = requestAnimationFrame(() => {
+				frame = 0;
+				measure();
+			});
+		};
+		measureRef.current = schedule;
+		const observer = new ResizeObserver(schedule);
 		observer.observe(element);
-		resize();
-		return () => observer.disconnect();
+		schedule();
+		return () => {
+			observer.disconnect();
+			measureRef.current = null;
+			if (frame) cancelAnimationFrame(frame);
+		};
 	}, []);
 
 	useEffect(() => {
@@ -162,6 +184,7 @@ const EditorBridge = forwardRef<
 			if (!entry.editor.isComposing()) {
 				latest.current.onSelectionChange?.(next.completionText, next.selection);
 			}
+			measureRef.current?.();
 		});
 	}, [entry]);
 
