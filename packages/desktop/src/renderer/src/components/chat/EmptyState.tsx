@@ -9,6 +9,9 @@ export function EmptyState() {
 	const load = useProjectsStore((s) => s.load);
 
 	useEffect(() => {
+		// 启动链已在 render 前拉过目录（main.tsx）：有结果就不重复发全量 IPC，
+		// 只在「没拿到」（失败/被抢占）时补一次，保留原来的重试能力。
+		if (useProjectsStore.getState().loaded) return;
 		void load();
 	}, [load]);
 

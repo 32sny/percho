@@ -8,6 +8,7 @@ import "./plugins/host-api";
 // monaco 缺失服务补注册（副作用，详见文件头）：代码块编辑器 UNKNOWN service 报错修复
 import "./monaco-contribs";
 import { initSplash } from "./splash";
+import { useProjectsStore } from "./stores/projects";
 import { useThemeStore } from "./stores/theme";
 import { useUiPreferencesStore } from "./stores/ui-preferences";
 import "./styles/globals.css";
@@ -18,8 +19,15 @@ if (!root) throw new Error("root element not found");
 // 开屏：同次运行已播过则立即移除，否则挂最长兜底（收場时机见 App.tsx 的 finishSplash）
 initSplash();
 
-// render 前先恢复主题/背景/UI 偏好（一次 IPC），避免深色模式启动闪白与轨道开关闪现
-void Promise.all([useThemeStore.getState().init(), useUiPreferencesStore.getState().init()]).finally(() => {
+// render 前先恢复主题/背景/UI 偏好（一次 IPC），避免深色模式启动闪白与轨道开关闪现；
+// 同时把「会话目录 + 日常目录」预加载完（load 内含 initDailyDir）：否则首帧左栏只能画出
+// localStorage 里的手动添加项目，磁盘历史几百毫秒后才补齐——呈现「先两个项目、再跳成全部、
+// 日常聊天晚一拍出现」。这笔 IPC 本来就在空态挂载时立刻发出，提前到 render 前只改顺序不增耗时。
+void Promise.allSettled([
+	useThemeStore.getState().init(),
+	useUiPreferencesStore.getState().init(),
+	useProjectsStore.getState().load(),
+]).finally(() => {
 	createRoot(root).render(
 		<StrictMode>
 			{/* 全局边界：渲染期异常（含 #185 无限更新类）落到可恢复错误页而非整窗白屏 */}
