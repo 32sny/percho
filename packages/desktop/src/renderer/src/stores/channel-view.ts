@@ -2,6 +2,7 @@ import type { ChannelMessage, ChannelProjectGroup } from "@percho/shared";
 import { create } from "zustand";
 import { getPi } from "../api";
 import { useProjectsStore } from "./projects";
+import { useSessionsStore } from "./sessions";
 
 /**
  * 协作频道视图（对齐上游形态：侧栏分组 + 主区域切换）。
@@ -41,6 +42,8 @@ interface ChannelViewState {
 	refresh: () => Promise<void>;
 	openTopic: (cwd: string, topic: string) => Promise<void>;
 	backToList: () => void;
+	/** Esc 的退一级：有打开的话题 → 回频道列表；在列表 → 回聊天。返回 true = 消费了这次 Esc */
+	escape: () => boolean;
 }
 
 const EMPTY = {
@@ -105,4 +108,26 @@ export const useChannelViewStore = create<ChannelViewState>((set, get) => ({
 	},
 
 	backToList: () => set({ active: null, messages: null }),
+
+	escape: () => {
+		const state = get();
+		if (state.view !== "channels") return false;
+		if (state.active) set({ active: null, messages: null });
+		else set({ view: "chat" });
+		return true;
+	},
 }));
+
+/**
+ * 导航 → 视图复位（bug 修复）：顶栏胶囊、侧栏会话行、左侧轨道、新会话都只改活跃会话，
+ * 自己不会退出频道视图 —— 结果是点胶囊「没反应」，必须先进频道再按「返回会话」才回得去。
+ * 这里在 `activeSessionId` 真变化时复位到聊天视图；`active`（当前频道）保留，
+ * 下次进频道视图还是那个话题。
+ */
+let lastActiveSessionId = useSessionsStore.getState().activeSessionId;
+useSessionsStore.subscribe((state) => {
+	if (state.activeSessionId === lastActiveSessionId) return;
+	lastActiveSessionId = state.activeSessionId;
+	const channel = useChannelViewStore.getState();
+	if (channel.view === "channels") channel.setView("chat");
+});

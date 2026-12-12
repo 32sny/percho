@@ -9,6 +9,30 @@ import { Tooltip } from "../ui/Tooltip";
 import { ChannelAvatar } from "./ChannelAvatar";
 
 /**
+ * Esc 退一级：先退话题回列表，再按回聊天（与左上返回按钮同语义）。
+ * 不抢的三种情况：在输入框/可编辑区里打字、右键菜单或弹窗已开着（它们自己处理 Esc）、
+ * 输入法候选期（isComposing）。
+ */
+function useChannelEscape() {
+	useEffect(() => {
+		const onKeyDown = (event: KeyboardEvent) => {
+			if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
+			const target = event.target;
+			if (
+				target instanceof HTMLElement &&
+				(target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))
+			) {
+				return;
+			}
+			if (document.querySelector('[role="menu"], [role="dialog"]')) return;
+			if (useChannelViewStore.getState().escape()) event.preventDefault();
+		};
+		window.addEventListener("keydown", onKeyDown);
+		return () => window.removeEventListener("keydown", onKeyDown);
+	}, []);
+}
+
+/**
  * 频道视图（对齐上游 Jaxton07/percho 的 master-detail 结构）：
  * 左侧是频道目录（带 `频道 / 已归档 / 全部` 三档过滤），右侧是选中频道的留言与输入框。
  *
@@ -18,6 +42,7 @@ import { ChannelAvatar } from "./ChannelAvatar";
 export function ChannelPane() {
 	const t = useT();
 	const active = useChannelViewStore((s) => s.active);
+	useChannelEscape();
 	const messages = useChannelViewStore((s) => s.messages);
 	const groups = useChannelViewStore((s) => s.groups);
 	const setView = useChannelViewStore((s) => s.setView);
