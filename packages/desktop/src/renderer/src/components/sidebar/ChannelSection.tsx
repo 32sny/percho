@@ -58,7 +58,7 @@ export function ChannelSection() {
 			<div className="group/nav flex h-9 items-center rounded-lg transition-colors hover:bg-hover">
 				<button
 					type="button"
-					className={`flex h-9 min-w-0 flex-1 items-center gap-2 rounded-lg px-2 text-ui-14 font-medium transition-colors ${
+					className={`flex h-9 min-w-0 flex-1 items-center gap-2 rounded-lg px-1.5 text-ui-14 font-medium transition-colors ${
 						inChannels ? "text-ink" : "text-ink-2 hover:text-ink"
 					}`}
 					onClick={() => {
