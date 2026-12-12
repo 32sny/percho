@@ -19,6 +19,7 @@ import { SettingsDialog } from "./components/settings/SettingsDialog";
 import { Sidebar } from "./components/sidebar/Sidebar";
 import { Toaster } from "./components/Toaster";
 import { useSessionEventBridge } from "./hooks/use-session-event-bridge";
+import { useI18nStore } from "./i18n";
 import { initDailyDir } from "./lib/daily";
 import { useSessionGc } from "./lib/use-session-gc";
 import { initUiPlugins } from "./plugins/loader";
@@ -36,6 +37,7 @@ import { useChannelViewStore } from "./stores/channel-view";
 import { restoreSessionWorkspace } from "./stores/session-workspace-restore";
 import { useSessionsStore } from "./stores/sessions";
 import { useHasParentRelation } from "./stores/subagent-return";
+import { initTaskNotificationNavigation } from "./stores/task-notification-navigation";
 import { backgroundImageUrl, useThemeStore } from "./stores/theme";
 import { useTranscriptStore } from "./stores/transcript";
 import { useUiPreferencesStore } from "./stores/ui-preferences";
@@ -150,6 +152,20 @@ export default function App() {
 		// UI 插件加载链路（总开关关时只订阅事件，零开销）
 		void initUiPlugins();
 	}, []);
+
+	// 系统通知文案跟随界面语言（只传语言码，不传任何会话内容）
+	useEffect(() => {
+		const sync = () => {
+			void getPi()
+				.setNotificationLanguage({ language: useI18nStore.getState().language })
+				.catch(() => {});
+		};
+		sync();
+		return useI18nStore.subscribe(sync);
+	}, []);
+
+	// 通知点击 → 切回会话（挂载后上报就绪，免得点击落在导航器还没装上时）
+	useEffect(() => initTaskNotificationNavigation(), []);
 
 	const respondTrust = (requestId: string, optionIndex: number) => {
 		void getPi().respondTrust({ requestId, answer: optionIndex });

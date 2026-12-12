@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { IpcChannels, type Rect, type ThemeMode } from "@percho/shared";
 import { app, BrowserWindow, nativeTheme, shell } from "electron";
+import { taskNotificationNavigation } from "./task-notifications";
 import { saveUiState, saveUiStateSync } from "./ui-state";
 import {
 	BOUNDS_SAVE_DEBOUNCE_MS,
@@ -174,6 +175,8 @@ export function createWindow(
 
 	// 新文档开始加载（重载/HMR）→ 旧 guard 失效，等 renderer 重新挂载后再接管
 	window.webContents.on("did-start-loading", () => {
+		// 点击通知的派发目标（导航器）也随旧文档一起失效，等新文档重新上报就绪
+		taskNotificationNavigation.setReady(false);
 		quitGuard = false;
 	});
 

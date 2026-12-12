@@ -86,6 +86,7 @@ import type {
 	ProviderTestResult,
 	SubagentInfo,
 } from "./settings";
+import type { NotificationSendResult, TaskNotificationClick } from "./task-notifications";
 import type { TodoItem } from "./todo";
 import type { UiPluginInfo, UiPluginManifest, UiPluginsConfig, UiPluginsEventPayload } from "./ui-plugins";
 import type { UpdateState } from "./update";
@@ -416,6 +417,12 @@ export const SETTINGS_CHANNELS = {
 
 /** 应用域：窗口级功能（对话框/背景/更新/tabs/ui-state/git/外链等，多为非透传 handler） */
 export const APP_CHANNELS = {
+	/** 渲染端就绪信号：就绪前被点的通知先暂存，就绪后再派发（避免点击落在未挂载的导航器上） */
+	setTaskNotificationNavigationReady: ch("notifications:navigationReady")<{ ready: boolean }, void>(),
+	/** 系统通知语言（中/英）：只影响固定文案，不涉及会话内容 */
+	setNotificationLanguage: ch("notifications:language")<{ language: "zh" | "en" }, void>(),
+	/** 发一条测试通知：返回是否成功提交给系统（不代表用户看到） */
+	testTaskNotification: ch("notifications:test")<void, NotificationSendResult>(),
 	/** 弹保存对话框并写文件；用户取消返回 null，成功返回写入路径 */
 	saveFileDialog: ch("file:saveDialog")<{ defaultName: string; content: string }, string | null>(),
 	/** 目录选择对话框（取消返回 null） */
@@ -553,6 +560,10 @@ function subscription<P>() {
 
 /** Sole subscription definition: API key + explicit legacy alias + channel + payload type. */
 export const SUBSCRIPTION_TABLE = {
+	onTaskNotificationClick: subscription<TaskNotificationClick>()(
+		"TaskNotificationClick",
+		"notifications:clicked",
+	),
 	onProviderLoginEvent: subscription<LoginEventPayload>()("SettingsLoginEvent", "settings:loginEvent"),
 	onMcpServersChanged: subscription<McpServersChangedPayload>()("McpServersChanged", "mcp:serversChanged"),
 	onChannelSubscriptionsChanged: subscription<ChannelSubscriptionsSnapshot>()(

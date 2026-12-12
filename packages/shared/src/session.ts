@@ -49,6 +49,8 @@ export interface UiState {
 	lastUsedThinkingLevel: string;
 	theme: ThemeMode;
 	background: BackgroundSettings;
+	/** 桌面任务通知开关（任务在后台结束时弹系统通知）；旧版本文件缺字段按开处理 */
+	taskNotificationsEnabled?: boolean;
 	/** 中央状态动画开关（任务运行时对话区中央显示放大 orb，盖文字层之上 + 半透明遮罩压暗身后文字；与状态行小 orb 解耦；旧版本文件缺省为 false） */
 	centerOrbEnabled: boolean;
 	/** 置顶会话 id（新置顶在前；只存 app 本地 ui-state.json，不写会话文件、不跨设备同步；已删除的会话 id 由写侧清理） */

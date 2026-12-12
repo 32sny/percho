@@ -7,6 +7,15 @@ export const en: Messages = {
 		"There are {count} unsent messages. Discarding them means they will not appear in the conversation history. Continue?",
 	backgroundSubagentCloseConfirm:
 		"Background subagents are still running in this session. Closing will stop them and their results will not be reported back. Stop and close?",
+	notifications: {
+		title: "Desktop task notifications",
+		hint: "While the app is in the background or minimized, notify when a task finishes (success or error). Click the notification to jump back to that session.",
+		test: "Send test notification",
+		submitted: "Request submitted. Visibility depends on system notification permissions and Do Not Disturb.",
+		unsupported: "Desktop notifications are unavailable on this system.",
+		failed: "Could not submit the notification. Check system notification settings.",
+		targetUnavailable: "The notification's session is no longer available.",
+	},
 	common: {
 		save: "Save",
 		cancel: "Cancel",

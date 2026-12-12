@@ -1,7 +1,10 @@
 import type { PiBackend } from "@percho/backend";
 import { IpcChannels } from "@percho/shared";
 import type { LanObserverHandle } from "../lan";
+import { initializeNativeNotifications, nativeNotifications } from "../native-notifications";
+import { initializeTaskNotifications, observeTaskNotification } from "../task-notifications";
 import type { UiPluginManager } from "../ui-plugins/manager";
+import { loadUiState } from "../ui-state";
 import { onUpdateState } from "../updater";
 import { registerAppIpc } from "./app";
 import { registerExtensionDialogIpc } from "./extension-dialogs";
@@ -22,6 +25,10 @@ export function registerIpc(
 	uiPluginsManager: UiPluginManager,
 	lan: LanObserverHandle,
 ): void {
+	initializeNativeNotifications();
+	initializeTaskNotifications();
+	// 自保存的开关决定是否弹：缺字段按开处理（新功能不改老用户既有行为）
+	nativeNotifications.restoreEnabled(async () => (await loadUiState())?.taskNotificationsEnabled ?? true);
 	registerSessionsIpc(backend);
 	registerSettingsIpc(backend);
 	registerPackagesIpc(backend);
@@ -37,6 +44,7 @@ export function registerIpc(
 
 	// onEvent 载荷是 (sessionId, event) → 信封封装，不透明传，单行保留
 	backend.onEvent((sessionId, event) => {
+		observeTaskNotification({ sessionId, event }, () => backend.getSessionMeta(sessionId));
 		sendToRenderer(IpcChannels.Event, { sessionId, event });
 	});
 	forward(backend.onPermissionRequest.bind(backend), IpcChannels.PermissionRequest);

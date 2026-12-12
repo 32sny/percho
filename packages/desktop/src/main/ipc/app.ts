@@ -5,7 +5,9 @@ import { app, BrowserWindow, dialog, nativeTheme, shell } from "electron";
 import { pickBackgroundImage } from "../background";
 import { ensureDailyDir } from "../daily";
 import { checkoutBranch, getGitBranch, listGitBranches } from "../git";
+import { nativeNotifications } from "../native-notifications";
 import { resolveExistingPath } from "../path-target";
+import { setTaskNotificationNavigationReady } from "../task-notifications";
 import { loadUiState, saveUiState } from "../ui-state";
 import {
 	buildUpdateDiagnosticReport,
@@ -26,6 +28,10 @@ const REPO_URL = "https://github.com/Jaxton07/percho";
  */
 export function registerAppIpc(_backend: PiBackend): void {
 	registerInvokeHandlers(APP_CHANNELS, {
+		setTaskNotificationNavigationReady,
+		// 通知文案跟随界面语言；脏值直接抛错（只可能是本应用发来的）
+		setNotificationLanguage: ({ language }) => nativeNotifications.setLanguage(language),
+		testTaskNotification: () => nativeNotifications.send("test"),
 		saveFileDialog: async ({ defaultName, content }) => {
 			const window = BrowserWindow.getAllWindows()[0];
 			const options: Electron.SaveDialogOptions = {
@@ -77,6 +83,9 @@ export function registerAppIpc(_backend: PiBackend): void {
 		getDailyDir: () => ensureDailyDir(),
 		loadUiState: () => loadUiState(),
 		saveUiState: ({ state }) => {
+			// 开关立即生效（不等写盘）：关掉即收起存量通知，且后续任务不再弹
+			if (typeof state.taskNotificationsEnabled === "boolean")
+				nativeNotifications.setEnabled(state.taskNotificationsEnabled);
 			// 主题变更 → 对齐 main 原生主题（themeSource 赋值触发 updated 事件，窗口底色/Windows 按钮覆盖层随之刷新）
 			if (state.theme) nativeTheme.themeSource = state.theme;
 			return saveUiState(state);

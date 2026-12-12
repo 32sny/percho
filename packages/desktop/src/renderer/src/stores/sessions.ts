@@ -385,7 +385,11 @@ interface SessionsStore {
 	closeSession: (sessionId: string, intent?: SessionCloseIntent) => Promise<{ closed: boolean }>;
 	/** 自动卸载（内存策略专用，见实现处注释）；传 intent="gc" 让后端区分自动 GC 与用户意图 */
 	unloadSession: (sessionId: string) => Promise<{ closed: boolean }>;
-	openFromHistory: (filePath: string) => Promise<OpenFromHistoryResult>;
+	openFromHistory: (
+		filePath: string,
+		/** 落焦点前再确认一次「打开的是不是想要的那个会话」（通知点击用：文件可能被掉包/已不是同一会话） */
+		canActivate?: (meta: SessionMeta) => boolean,
+	) => Promise<OpenFromHistoryResult>;
 	/** 子代理检视打开（spec D4）：捕获父目标 + 只在最新导航意图下建立返回关系 */
 	openSubagentSession: (filePath: string) => Promise<OpenFromHistoryResult>;
 	openSubagentSessionFrom: (
@@ -429,6 +433,7 @@ const set = commitSessionState;
 async function activateHistoryTarget(
 	filePath: string,
 	expected?: { sessionId: string; cwd: string; sessionFile: string },
+	canActivate?: (meta: SessionMeta) => boolean,
 ): Promise<OpenFromHistoryResult> {
 	const token = claimActivation();
 	noteUserIntent();
@@ -444,7 +449,8 @@ async function activateHistoryTarget(
 		pushToast("warning", "toast.subagentReturnUnavailable");
 		return { ok: false };
 	}
-	if (!isLatestActivation(token)) return { ok: true, latest: false, meta, token };
+	if (!isLatestActivation(token) || (canActivate && !canActivate(meta)))
+		return { ok: true, latest: false, meta, token };
 	set({ activeSessionId: meta.sessionId });
 	rememberCwd(meta.cwd);
 	return { ok: true, latest: true, meta, token };
@@ -705,7 +711,7 @@ export const useSessionsStore = create<SessionsStore>((_set, get) => ({
 	 *  返回 `closed=false` 表示后端拒绝（竞态：策略判定后它恰好又开始跑了/刚订阅了）。 */
 	unloadSession: (sessionId) => get().closeSession(sessionId, "gc"),
 
-	openFromHistory: async (filePath) => activateHistoryTarget(filePath),
+	openFromHistory: async (filePath, canActivate) => activateHistoryTarget(filePath, undefined, canActivate),
 
 	/**
 	 * 子代理检视打开（spec D4）：同步捕获父目标 → 走统一打开链 → **只在这次导航仍是最新意图时**建立返回关系。

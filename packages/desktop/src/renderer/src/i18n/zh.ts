@@ -4,6 +4,15 @@ export const zh = {
 	pendingPayloadConfirm: "仍有 {count} 条未发送消息。丢弃后，这些消息不会出现在对话历史中。继续？",
 	backgroundSubagentCloseConfirm:
 		"该会话还有后台子代理在运行。关闭会停止它们，且不会再自动汇报结果。停止并关闭？",
+	notifications: {
+		title: "桌面任务通知",
+		hint: "应用在后台或最小化时，任务结束（无论成功还是报错）弹系统通知，点击即切回对应会话。",
+		test: "发送测试通知",
+		submitted: "已向系统提交请求；是否显示取决于系统通知权限和勿扰设置。",
+		unsupported: "当前系统不支持桌面通知。",
+		failed: "通知未能提交，请检查系统通知设置。",
+		targetUnavailable: "通知对应的会话已不可用。",
+	},
 	common: {
 		save: "保存",
 		cancel: "取消",

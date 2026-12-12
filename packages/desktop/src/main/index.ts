@@ -112,6 +112,8 @@ protocol.registerSchemesAsPrivileged([
 if (process.platform !== "darwin") Menu.setApplicationMenu(null);
 // 系统深浅色变化（或用户切换主题导致 themeSource 变更）→ 同步窗口底色与 Windows 窗口按钮覆盖层
 nativeTheme.on("updated", () => applyChromeTheme(nativeTheme.themeSource));
+// Windows 桌面通知（Toast）必须带 AppUserModelID 才落得到通知中心；与 electron-builder 的 appId 一致
+if (process.platform === "win32") app.setAppUserModelId("io.github.jaxton07.percho");
 
 app.whenReady().then(async () => {
 	initLogging(join(app.getPath("userData"), "logs"));

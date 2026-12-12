@@ -1,5 +1,6 @@
 import type { PiBackend } from "@percho/backend";
 import { SESSION_CHANNELS } from "@percho/shared";
+import { taskNotificationObserver } from "../task-notifications";
 import { registerInvokeHandlers } from "./invoke";
 
 /** 会话域：Session* 通道（生命周期/提示/导出/fork/撤回）+ 模型列表 + 项目文件/信任 */
@@ -10,10 +11,18 @@ export function registerSessionsIpc(backend: PiBackend): void {
 		listSessions: ({ cwd }) => backend.listSessions(cwd),
 		listAllSessions: () => backend.listAllSessions(),
 		openSession: ({ filePath }) => backend.openSession(filePath),
-		closeSession: ({ sessionId, intent, stopBackgroundSubagents }) =>
-			backend.closeSession(sessionId, intent, { stopBackgroundSubagents }),
+		closeSession: async ({ sessionId, intent, stopBackgroundSubagents }) => {
+			const result = await backend.closeSession(sessionId, intent, { stopBackgroundSubagents });
+			// 真的关掉了才清观测态：被拒绝（策略判定后它又开始跑）时保留，否则这轮结束就漏报
+			if (result.closed) taskNotificationObserver.unload(sessionId);
+			return result;
+		},
 		getChannelSubscriptionSessionIds: () => backend.getChannelSubscriptionSessionIds(),
-		deleteSession: ({ sessionId, sessionFile }) => backend.deleteSession(sessionId, sessionFile),
+		deleteSession: async ({ sessionId, sessionFile }) => {
+			const result = await backend.deleteSession(sessionId, sessionFile);
+			taskNotificationObserver.delete(sessionId);
+			return result;
+		},
 		archiveSession: async ({ sessionId, archived }) => {
 			await backend.setSessionArchived(sessionId, archived);
 		},

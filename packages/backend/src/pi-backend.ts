@@ -2160,6 +2160,12 @@ export class PiBackend {
 		return this.projectHistoryPage(snapshot, snapshot.pager.older(cursor));
 	}
 
+	/** 桌面通知用：按 sessionId 取已加载会话的元信息（未加载返回 undefined，不抛错） */
+	getSessionMeta(sessionId: string): SessionMeta | undefined {
+		const entry = this.registry.get(sessionId);
+		return entry ? this.catalogMeta(this.registry.toMeta(entry)) : undefined;
+	}
+
 	/** Navigation is deliberately scoped to the page generation requested by the renderer. */
 	getSessionNavigation(sessionId: string, generation: string): SessionNavigationEntry[] {
 		const owner = this.requireSession(sessionId);
