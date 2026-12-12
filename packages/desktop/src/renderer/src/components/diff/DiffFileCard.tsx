@@ -1,4 +1,4 @@
-import { type PatchHunk, parsePatch, type TurnFileChange } from "@percho/shared";
+import { type PatchHunk, parsePatch, patchTruncation, type TurnFileChange } from "@percho/shared";
 import { type CSSProperties, Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useT } from "../../i18n";
 import { MoreIcon } from "../icons";
@@ -38,6 +38,8 @@ function DiffLine({
 function PatchView({ patch }: { patch: string }) {
 	const t = useT();
 	const hunks = useMemo(() => parsePatch(patch), [patch]);
+	/** 后端截断标记：必须单独说，不能当 ctx 行渲染成假行号 */
+	const truncatedChars = useMemo(() => patchTruncation(patch), [patch]);
 	const [expanded, setExpanded] = useState(false);
 
 	// 拍平成「hunk 头 / 行」序列并统一编号（stagger 的 --i），折叠按条数截断
@@ -85,6 +87,9 @@ function PatchView({ patch }: { patch: string }) {
 					),
 				)}
 			</div>
+			{truncatedChars !== null && (
+				<div className="diff-truncated">{t("diff.patchTruncated", { chars: truncatedChars })}</div>
+			)}
 			{!expanded && overflow > 0 && (
 				<button type="button" className="diff-more" onClick={() => setExpanded(true)}>
 					{t("diff.expandMore", { lines: overflow })}
@@ -118,6 +123,36 @@ function WriteView({ content }: { content: string }) {
 	);
 }
 
+/** 工作区视图按需取到的单文件 patch（已跟踪/未跟踪同一条管道；二进制没有行数） */
+export interface WorktreeFilePatch {
+	patch: string | null;
+	added: number | null;
+	removed: number | null;
+	binary?: boolean;
+}
+
+/** 工作区卡片的体：展开后才取 patch，三态（加载中 / 失败 / 内容）集中在这里，不吃主组件的圈复杂度 */
+function WorktreeCardBody({
+	loaded,
+	loading,
+	failed,
+}: {
+	loaded: WorktreeFilePatch | null;
+	loading: boolean;
+	failed: boolean;
+}) {
+	const t = useT();
+	if (loaded) {
+		return loaded.patch ? (
+			<PatchView patch={loaded.patch} />
+		) : (
+			<div className="diff-side-empty">{loaded.binary ? t("diff.binary") : t("diff.noTextDiff")}</div>
+		);
+	}
+	if (failed) return <div className="diff-side-empty">{t("diff.loadFailed")}</div>;
+	return <div className="diff-side-empty">{loading ? t("diff.loading") : null}</div>;
+}
+
 /**
  * 文件卡片（手风琴）：头部 = mono path + 增删统计 + chevron；体 = sections 逐个渲染
  * （同轮同文件多次 edit 为多段，段间细分割线）。
@@ -128,14 +163,28 @@ export function DiffFileCard({
 	file,
 	defaultOpen,
 	cwd,
+	loadPatch,
+	statsKnown = true,
+	loadToken = 0,
 }: {
 	file: TurnFileChange;
 	defaultOpen: boolean;
 	/** 会话工作目录（相对路径解析基准） */
 	cwd: string | null;
+	/** 工作区视图：patch 在首次展开时才拉（一次 git 调用），不在开面板时为每个文件起进程 */
+	loadPatch?: () => Promise<WorktreeFilePatch>;
+	/** 展开前统计是否已知（未跟踪文件要等 patch 回来才算得出行数） */
+	statsKnown?: boolean;
+	/** 刷新代次：变化时已展开的卡重取，避免刷新后还显示上一版差异 */
+	loadToken?: number;
 }) {
 	const ref = useRef<HTMLDetailsElement>(null);
 	const [openCount, setOpenCount] = useState(0);
+	const [worktreePatch, setWorktreePatch] = useState<WorktreeFilePatch | null>(null);
+	const [patchLoading, setPatchLoading] = useState(false);
+	const [patchError, setPatchError] = useState(false);
+	/** 已按哪一代取过：loadPatch 是内联闭包每渲染换引用，用代次而非函数身份去重 */
+	const loadedToken = useRef<number | null>(null);
 	/** 文件卡头部右键/「⋯」菜单锚点（null = 关闭） */
 	const [menuAnchor, setMenuAnchor] = useState<MenuAnchor | null>(null);
 
@@ -144,6 +193,28 @@ export function DiffFileCard({
 	useEffect(() => {
 		if (defaultOpen && ref.current) ref.current.open = true;
 	}, []);
+
+	// 首次展开才取 patch；面板刷新（loadToken 变化）时已展开的卡跟着重取。
+	// 失败只在本卡提示，不自动重试（避免一次权限/网络问题刷出一堆 git 进程），手动刷新可重试。
+	useEffect(() => {
+		if (!loadPatch || openCount === 0) return;
+		if (loadedToken.current === loadToken) return;
+		loadedToken.current = loadToken;
+		setPatchLoading(true);
+		loadPatch()
+			.then((next) => {
+				setWorktreePatch(next);
+				setPatchError(false);
+			})
+			.catch(() => setPatchError(true))
+			.finally(() => setPatchLoading(false));
+	}, [loadPatch, openCount, loadToken]);
+
+	// 工作区视图：展开前用聚合统计（未跟踪文件为空）；展开后用本文件真实行数
+	const statsSource = loadPatch
+		? (worktreePatch ?? (statsKnown ? { added: file.added, removed: file.removed } : null))
+		: { added: file.added, removed: file.removed };
+	const showStats = statsSource !== null && (statsSource.added !== null || statsSource.removed !== null);
 
 	return (
 		<details
@@ -180,10 +251,12 @@ export function DiffFileCard({
 					{/* LRM 前缀：RTL 截断时防路径开头的 "/" 被 bidi 算法甩到行尾 */}
 					{`\u200e${file.path}`}
 				</span>
-				<span className="turn-diff-stat">
-					<span className="turn-diff-added">+{file.added}</span>{" "}
-					<span className="turn-diff-removed">−{file.removed}</span>
-				</span>
+				{showStats && statsSource && (
+					<span className="turn-diff-stat">
+						<span className="turn-diff-added">+{statsSource.added ?? 0}</span>{" "}
+						<span className="turn-diff-removed">−{statsSource.removed ?? 0}</span>
+					</span>
+				)}
 				{/* hover 浮出的「⋯」：右键的可发现入口，与右键共用同一菜单（左键折叠仍是卡片主操作） */}
 				<span
 					className="diff-file-more"
@@ -212,16 +285,22 @@ export function DiffFileCard({
 				</span>
 			</summary>
 			<div className="diff-card-body" key={openCount}>
-				{file.sections.map((sec, i) => (
-					<Fragment key={sec.toolCallKey}>
-						{i > 0 && <div className="diff-section-sep" aria-hidden="true" />}
-						{sec.kind === "edit" && sec.patch ? (
-							<PatchView patch={sec.patch} />
-						) : (
-							<WriteView content={sec.content ?? ""} />
-						)}
-					</Fragment>
-				))}
+				{loadPatch ? (
+					openCount === 0 ? null : (
+						<WorktreeCardBody loaded={worktreePatch} loading={patchLoading} failed={patchError} />
+					)
+				) : (
+					file.sections.map((sec, i) => (
+						<Fragment key={sec.toolCallKey}>
+							{i > 0 && <div className="diff-section-sep" aria-hidden="true" />}
+							{sec.kind === "edit" && sec.patch ? (
+								<PatchView patch={sec.patch} />
+							) : (
+								<WriteView content={sec.content ?? ""} />
+							)}
+						</Fragment>
+					))
+				)}
 			</div>
 			{menuAnchor && (
 				<FilePathMenu target={file.path} cwd={cwd} anchor={menuAnchor} onClose={() => setMenuAnchor(null)} />

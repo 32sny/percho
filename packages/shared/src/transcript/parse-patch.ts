@@ -24,6 +24,17 @@ export interface PatchHunk {
 
 const HUNK_RE = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/;
 
+/** 后端 patch 截断标记（`truncateText` 追加在末尾）——它不是文件内容，不能当 ctx 行渲染 */
+const TRUNCATION_RE = /\[truncated (\d+) characters?\]/;
+
+/** 被截掉的字符数；未截断返回 null */
+export function patchTruncation(patch: string): number | null {
+	const m = TRUNCATION_RE.exec(patch);
+	if (!m) return null;
+	const dropped = Number(m[1]);
+	return Number.isFinite(dropped) ? dropped : 0;
+}
+
 export function parsePatch(patch: string): PatchHunk[] {
 	if (typeof patch !== "string" || patch.length === 0) return [];
 	const raw = patch.split("\n");
@@ -45,6 +56,8 @@ export function parsePatch(patch: string): PatchHunk[] {
 		// hunk 头之前的文件头（---/+++）/垃圾行，以及 "\ No newline at end of file" 标记：忽略
 		// （不能无条件跳过 ---/+++：hunk 内内容本身以 --/++ 开头的增删行会被误丢）
 		if (!current || line.startsWith("\\")) continue;
+		// 截断标记插在末尾且无前缀：当成 ctx 会凭空多一个假行号，由 patchTruncation 单独提示
+		if (TRUNCATION_RE.test(line)) continue;
 		const tag = line[0];
 		if (tag === "+") {
 			current.lines.push({ kind: "add", oldNo: null, newNo: newNo++, text: line.slice(1) });

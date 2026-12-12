@@ -15,7 +15,7 @@ vi.mock("../../stores/sessions", () => ({
 vi.mock("../../stores/ui", () => ({
 	useUiStore: (selector: (state: unknown) => unknown) =>
 		selector({
-			setDiffSidebarOpen: () => {},
+			openRightPanel: () => {},
 			setDiffFocus: () => {},
 		}),
 }));

@@ -1,5 +1,4 @@
 import { memo, useCallback, useState } from "react";
-import { CloseIcon } from "../icons";
 import type { ArtifactItem } from "./useArtifacts";
 
 export interface TopBarProps {
@@ -10,7 +9,6 @@ export interface TopBarProps {
 	onToggleViewMode: (mode: "preview" | "code") => void;
 	onToggleExpand: () => void;
 	isExpanded: boolean;
-	onClose: () => void;
 }
 
 export const TopBar = memo(function TopBar({
@@ -21,7 +19,6 @@ export const TopBar = memo(function TopBar({
 	onToggleViewMode,
 	onToggleExpand,
 	isExpanded,
-	onClose,
 }: TopBarProps) {
 	const [dropdownOpen, setDropdownOpen] = useState(false);
 	const [copied, setCopied] = useState(false);
@@ -171,10 +168,6 @@ export const TopBar = memo(function TopBar({
 					title={isExpanded ? "还原宽度" : "最大化铺满"}
 				>
 					{isExpanded ? "⤓" : "⤢"}
-				</button>
-
-				<button type="button" className="art-icon-action-btn" onClick={onClose} title="关闭工作台">
-					<CloseIcon />
 				</button>
 			</div>
 		</header>

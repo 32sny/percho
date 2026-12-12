@@ -35,3 +35,4 @@ export * from "./typography";
 export * from "./ui-plugins";
 export * from "./update";
 export * from "./update-diagnostics";
+export * from "./workspace-files";

@@ -91,6 +91,7 @@ import type { TodoItem } from "./todo";
 import type { UiPluginInfo, UiPluginManifest, UiPluginsConfig, UiPluginsEventPayload } from "./ui-plugins";
 import type { UpdateState } from "./update";
 import type { UpdateDiagnosticsInfo } from "./update-diagnostics";
+import type { ReadWorkspaceFileOptions, ReadWorkspaceFileResult } from "./workspace-files";
 
 /**
  * IPC invoke 通道单一事实源（D5）：key（= PiApi 方法名）→ 通道字符串 + 参数/返回类型。
@@ -505,6 +506,11 @@ export const GIT_CHANNELS = {
 	gitStash: ch("git:stash")<GitStashOptions, GitStashResult>(),
 } as const;
 
+/** 工作区文件域：只读，给产物预览走磁盘优先口径 */
+export const WORKSPACE_CHANNELS = {
+	readWorkspaceFile: ch("workspace:readFile")<ReadWorkspaceFileOptions, ReadWorkspaceFileResult>(),
+} as const;
+
 /** 已表化通道全集（分批迁移，终态 = 全部 invoke 通道） */
 export const CHANNEL_TABLE = {
 	...SESSION_CHANNELS,
@@ -516,6 +522,7 @@ export const CHANNEL_TABLE = {
 	...EXTENSION_DIALOG_CHANNELS,
 	...UI_PLUGINS_CHANNELS,
 	...GIT_CHANNELS,
+	...WORKSPACE_CHANNELS,
 } as const;
 
 export type ChannelTable = typeof CHANNEL_TABLE;

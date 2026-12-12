@@ -1,16 +1,9 @@
-import type {
-	GitBlameLine,
-	GitBranchItem,
-	GitCommitRecord,
-	GitShowResult,
-	GitStatusResult,
-} from "@percho/shared";
-import { useCallback, useEffect, useRef, useState } from "react";
+import type { GitBlameLine, GitBranchItem, GitCommitRecord, GitStatusResult } from "@percho/shared";
+import { useCallback, useEffect, useState } from "react";
 import { getPi } from "../../api";
 import { selectActiveCwd } from "../../lib/active-cwd";
 import { useSessionsStore } from "../../stores/sessions";
-import { useUiStore } from "../../stores/ui";
-import { CloseIcon, RefreshIcon } from "../icons";
+import { RefreshIcon } from "../icons";
 import "./GitLens.css";
 
 type TabKey = "overview" | "history" | "diff" | "branches" | "blame";
@@ -24,8 +17,6 @@ interface SheetState {
 }
 
 export function GitLens() {
-	const isOpen = useUiStore((s) => s.gitLensOpen);
-	const setOpen = useUiStore((s) => s.setGitLensOpen);
 	const cwd = useSessionsStore(selectActiveCwd);
 
 	const [activeTab, setActiveTab] = useState<TabKey>("overview");
@@ -48,72 +39,6 @@ export function GitLens() {
 
 	// Commit Box State
 	const [commitMsg, setCommitMsg] = useState("");
-
-	// 宽度拖拽状态（支持本地存储记忆）
-	const [width, setWidth] = useState(() => {
-		const saved = localStorage.getItem("percho_gitlens_width");
-		return saved ? Math.max(320, Math.min(1200, Number(saved))) : 440;
-	});
-	const [resizing, setResizing] = useState(false);
-	const draggingRef = useRef(false);
-	const startXRef = useRef(0);
-	const startWidthRef = useRef(0);
-	const handleRef = useRef<HTMLDivElement | null>(null);
-	const pointerIdRef = useRef<number | null>(null);
-
-	const finishResize = useCallback(() => {
-		if (!draggingRef.current) return;
-		draggingRef.current = false;
-		document.body.style.cursor = "";
-		setResizing(false);
-		const pointerId = pointerIdRef.current;
-		pointerIdRef.current = null;
-		if (handleRef.current && pointerId !== null && handleRef.current.hasPointerCapture(pointerId)) {
-			handleRef.current.releasePointerCapture(pointerId);
-		}
-	}, []);
-
-	useEffect(() => {
-		const onBlurOrHide = () => finishResize();
-		window.addEventListener("blur", onBlurOrHide);
-		document.addEventListener("visibilitychange", onBlurOrHide);
-		return () => {
-			window.removeEventListener("blur", onBlurOrHide);
-			document.removeEventListener("visibilitychange", onBlurOrHide);
-		};
-	}, [finishResize]);
-
-	const onPointerDownResize = useCallback(
-		(e: React.PointerEvent<HTMLDivElement>) => {
-			if (e.button !== 0) return;
-			draggingRef.current = true;
-			handleRef.current = e.currentTarget;
-			pointerIdRef.current = e.pointerId;
-			startXRef.current = e.clientX;
-			startWidthRef.current = width;
-			e.currentTarget.setPointerCapture(e.pointerId);
-			document.body.style.cursor = "col-resize";
-			setResizing(true);
-			e.preventDefault();
-		},
-		[width],
-	);
-
-	const onPointerMoveResize = useCallback(
-		(e: React.PointerEvent<HTMLDivElement>) => {
-			if (!draggingRef.current) return;
-			if (e.buttons === 0) {
-				finishResize();
-				return;
-			}
-			const delta = startXRef.current - e.clientX;
-			const maxWidth = Math.round(window.innerWidth * 0.85);
-			const nextWidth = Math.max(320, Math.min(maxWidth, startWidthRef.current + delta));
-			setWidth(nextWidth);
-			localStorage.setItem("percho_gitlens_width", String(nextWidth));
-		},
-		[finishResize],
-	);
 
 	const loadStatus = useCallback(async () => {
 		if (!cwd) return;
@@ -159,21 +84,10 @@ export function GitLens() {
 		setLoading(false);
 	}, [loadStatus, loadCommits, loadBranches, historyQuery, historyPath]);
 
+	// 面板只在可见时挂载（RightPanel 负责），带 cwd 即拉一次；刷新靠工具栏按钮
 	useEffect(() => {
-		if (isOpen && cwd) {
-			void refreshAll();
-		}
-	}, [isOpen, cwd, refreshAll]);
-
-	// Esc 键关闭
-	useEffect(() => {
-		if (!isOpen) return;
-		const onKeyDown = (e: KeyboardEvent) => {
-			if (e.key === "Escape") setOpen(false);
-		};
-		window.addEventListener("keydown", onKeyDown);
-		return () => window.removeEventListener("keydown", onKeyDown);
-	}, [isOpen, setOpen]);
+		if (cwd) void refreshAll();
+	}, [cwd, refreshAll]);
 
 	const openCommitDetail = async (sha: string) => {
 		if (!cwd) return;
@@ -241,104 +155,68 @@ export function GitLens() {
 	const currentBranch = status?.branch || branches.current || "detached";
 
 	return (
-		<aside
-			className={`gl-panel ${isOpen ? "gl-open" : ""} ${resizing ? "is-resizing" : ""}`}
-			style={{ width: `${width}px` }}
-			aria-label="Git Lens"
-		>
-			{/* 拖拽改变宽度把手：透明无色，简洁纯粹 */}
-			<div
-				className="gl-resize-handle"
-				onPointerDown={onPointerDownResize}
-				onPointerMove={onPointerMoveResize}
-				onPointerUp={finishResize}
-				onPointerCancel={finishResize}
-				onLostPointerCapture={finishResize}
-			/>
-			<header className="gl-header">
-				<div className="gl-status-line">
-					<div className="gl-status-info">
-						<span className="gl-status-title">Git 透镜</span>
-						<span className="gl-status-branch">⎇ {currentBranch}</span>
-						<span className="gl-status-meta" title={status?.repo || ""}>
-							{repoName}
-						</span>
-					</div>
-					<div className="gl-head-actions">
-						<button
-							type="button"
-							className="gl-icon-btn"
-							title="刷新"
-							onClick={refreshAll}
-							disabled={loading}
-						>
-							<RefreshIcon />
-						</button>
-						<button
-							type="button"
-							className="gl-icon-btn"
-							title="关闭 (Esc)"
-							onClick={() => setOpen(false)}
-							aria-label="关闭"
-						>
-							<CloseIcon />
-						</button>
-					</div>
-				</div>
-
-				<nav className="gl-segmented">
-					<button
-						type="button"
-						className={`gl-segment-btn ${activeTab === "overview" ? "active" : ""}`}
-						onClick={() => {
-							setActiveTab("overview");
-							setSheet(null);
-						}}
-					>
-						概览
-					</button>
-					<button
-						type="button"
-						className={`gl-segment-btn ${activeTab === "history" ? "active" : ""}`}
-						onClick={() => {
-							setActiveTab("history");
-							setSheet(null);
-						}}
-					>
-						历史
-					</button>
-					<button
-						type="button"
-						className={`gl-segment-btn ${activeTab === "diff" ? "active" : ""}`}
-						onClick={() => {
-							setActiveTab("diff");
-							setSheet(null);
-						}}
-					>
-						改动
-					</button>
-					<button
-						type="button"
-						className={`gl-segment-btn ${activeTab === "branches" ? "active" : ""}`}
-						onClick={() => {
-							setActiveTab("branches");
-							setSheet(null);
-						}}
-					>
-						分支
-					</button>
-					<button
-						type="button"
-						className={`gl-segment-btn ${activeTab === "blame" ? "active" : ""}`}
-						onClick={() => {
-							setActiveTab("blame");
-							setSheet(null);
-						}}
-					>
-						追溯
-					</button>
-				</nav>
-			</header>
+		<>
+			<div className="rp-toolbar">
+				<span className="gl-status-branch">⎇ {currentBranch}</span>
+				<span className="gl-status-meta" title={status?.repo || ""}>
+					{repoName}
+				</span>
+				<button type="button" className="rp-icon-btn" title="刷新" onClick={refreshAll} disabled={loading}>
+					<RefreshIcon />
+				</button>
+			</div>
+			<nav className="gl-segmented">
+				<button
+					type="button"
+					className={`gl-segment-btn ${activeTab === "overview" ? "active" : ""}`}
+					onClick={() => {
+						setActiveTab("overview");
+						setSheet(null);
+					}}
+				>
+					概览
+				</button>
+				<button
+					type="button"
+					className={`gl-segment-btn ${activeTab === "history" ? "active" : ""}`}
+					onClick={() => {
+						setActiveTab("history");
+						setSheet(null);
+					}}
+				>
+					历史
+				</button>
+				<button
+					type="button"
+					className={`gl-segment-btn ${activeTab === "diff" ? "active" : ""}`}
+					onClick={() => {
+						setActiveTab("diff");
+						setSheet(null);
+					}}
+				>
+					改动
+				</button>
+				<button
+					type="button"
+					className={`gl-segment-btn ${activeTab === "branches" ? "active" : ""}`}
+					onClick={() => {
+						setActiveTab("branches");
+						setSheet(null);
+					}}
+				>
+					分支
+				</button>
+				<button
+					type="button"
+					className={`gl-segment-btn ${activeTab === "blame" ? "active" : ""}`}
+					onClick={() => {
+						setActiveTab("blame");
+						setSheet(null);
+					}}
+				>
+					追溯
+				</button>
+			</nav>
 
 			<main className="gl-content">
 				{/* OVERVIEW TAB */}
@@ -466,7 +344,11 @@ export function GitLens() {
 								<button
 									type="button"
 									className="gl-back-btn"
-									style={{ background: "var(--text-accent, #38bdf8)", color: "#000", fontWeight: 600 }}
+									style={{
+										background: "var(--color-accent)",
+										color: "var(--color-on-accent)",
+										fontWeight: 600,
+									}}
 									onClick={handleCommit}
 									disabled={!commitMsg.trim()}
 								>
@@ -560,7 +442,7 @@ export function GitLens() {
 											<div
 												style={{
 													fontWeight: 600,
-													color: isCurrent ? "var(--text-accent, #38bdf8)" : undefined,
+													color: isCurrent ? "var(--color-accent)" : undefined,
 												}}
 											>
 												{isCurrent ? "● " : "○ "}
@@ -613,7 +495,7 @@ export function GitLens() {
 										key={`${line.sha}-${line.finalLine}`}
 										style={{ display: "flex", gap: 8, padding: "2px 0" }}
 									>
-										<span style={{ color: "var(--text-accent, #60a5fa)", width: 55, flexShrink: 0 }}>
+										<span style={{ color: "var(--color-accent)", width: 55, flexShrink: 0 }}>
 											{line.sha.slice(0, 7)}
 										</span>
 										<span
@@ -725,6 +607,6 @@ export function GitLens() {
 					</div>
 				)}
 			</main>
-		</aside>
+		</>
 	);
 }

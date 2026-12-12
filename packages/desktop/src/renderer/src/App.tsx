@@ -1,15 +1,13 @@
 import type { TrustRequest } from "@percho/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getPi } from "./api";
-import { ArtifactsDrawer } from "./components/artifacts/ArtifactsDrawer";
 import { ChannelPane } from "./components/channels/ChannelPane";
 import { CornerStack } from "./components/chat/CornerStack";
 import { EmptyState } from "./components/chat/EmptyState";
 import { MessageList } from "./components/chat/MessageList";
 import { SubagentBackButton } from "./components/chat/SubagentBackButton";
 import { TodoPanel } from "./components/chat/TodoPanel";
-import { DiffSidebar } from "./components/diff/DiffSidebar";
-import { GitLens } from "./components/git-lens/GitLens";
+import { RightPanel } from "./components/panel/RightPanel";
 import { SessionSearchDialog } from "./components/search/SessionSearchDialog";
 import { DockSlot } from "./components/session/DockSlot";
 import { SessionRail } from "./components/session/SessionRail";
@@ -201,7 +199,7 @@ export default function App() {
 						{/* 左侧会话轨道（临时工作区）：挂在 main + DockSlot 的父容器上，定位基准是 tab bar 以下的整列内容区——
 						    输入框高度变化不压缩它的居中参考系；收起态是纯覆盖层，不占宽、不挤压聊天布局（设置里默认关） */}
 						<SessionRail />
-						{/* 右侧 DiffSidebar 是独立浮层，不参与中间聊天列宽度与布局动画。 */}
+						{/* 右侧栏是独立浮层，不参与中间聊天列宽度与布局动画（变更 / Git 透镜 / 产物 共用外壳） */}
 						<main className={channelView === "channels" ? "hidden" : "relative min-h-0 flex-1"}>
 							{showEmpty ? <EmptyState /> : <MessageList />}
 							{/* Todo 槽位宿主：display:contents 不产生盒子（插件/默认 Todo 的原绝对定位不受影响），
@@ -223,9 +221,7 @@ export default function App() {
 						{channelView === "channels" && <ChannelPane />}
 						<DockSlot sessionId={activeSessionId} hideComposer={showEmpty || channelView === "channels"} />
 					</div>
-					<DiffSidebar />
-					<GitLens />
-					<ArtifactsDrawer />
+					<RightPanel />
 				</div>
 			</div>
 			{/* 悬浮贡献层：内容列之后、设置弹窗之前（z-20 < z-40，插件层永在弹窗之下） */}

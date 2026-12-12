@@ -43,6 +43,7 @@
 | 图片附件与历史图资源 | renderer `lib/image-attachment.ts`、`lib/image-fit.ts`、`components/chat/history-image/`、`ImagePreview.tsx` |
 | 错误卡、分类、手动重试 | shared `errors.ts`、`transcript/llm-errors.ts`、`transcript/control-errors.ts`；renderer `stores/session-retry.ts`、`components/chat/ErrorNote.tsx` |
 | 轮次计时、文件变更、diff 侧栏 | shared `transcript/turn-*`；renderer `components/chat/TurnDiffChip.tsx`、`components/diff/` |
+| 右侧栏（变更 / Git 透镜 / 产物）合并与「变更」改用 git 工作区口径 | 方案 `docs/PLAN-right-panel.md`；入口 renderer `components/diff/`、`components/git-lens/`、`components/artifacts/`、`stores/ui.ts`；后端 `main/git.ts` |
 | 工具权限、项目边界、信任 | backend `permissions/`、`project/trust*.ts`、`project/workspace-store.ts` |
 | provider、登录、模型可见性、子代理偏好 | backend `settings/`；shared `model-visibility.ts`；renderer `stores/settings.ts`、`components/settings/providers/` |
 | MCP 配置、状态与重连 | backend `mcp/config-store.ts`、`mcp/runtime-store.ts`、`mcp/config-validation.ts`；renderer `stores/mcp.ts`、`components/settings/mcp/` |

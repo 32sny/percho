@@ -1,23 +1,29 @@
 import { deriveTurnChanges, type TurnChanges } from "@percho/shared";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { getPi } from "../../api";
+import type { Translate } from "../../i18n";
 import { useT } from "../../i18n";
 import { selectActiveCwd } from "../../lib/active-cwd";
 import { useSessionsStore } from "../../stores/sessions";
 import { useTranscriptStore } from "../../stores/transcript";
 import { useUiStore } from "../../stores/ui";
-import { CloseIcon } from "../icons";
+import { RefreshIcon } from "../icons";
 import { DiffFileCard } from "./DiffFileCard";
+import { useWorktreeChanges } from "./use-worktree-changes";
+import { WorktreeDiff } from "./WorktreeDiff";
+import type { WorktreeSummary } from "./worktree-rows";
 
 /** 空 turn 列表稳定引用（selector/useMemo 缺省，禁内联新数组） */
 const EMPTY_TURNS: TurnChanges[] = [];
 
-/**
- * 分支行：侧栏 header 下方一条幽灵文字行（⎇ 分支名），点击下弹本地分支列表。
- * 只读不可切换（空态 ProjectBranchPicker 才是切换入口，列表无 hover/click 态避免假交互）。
- * 原先是消息区左上角悬浮胶囊，被用户判为突兀后收进侧栏——分支与变更同域（仓库状态）。
- * 有消息内容才显示（新会话与输入框下方 ProjectBranchPicker 重复）；非 git 目录不渲染。
- */
+/** 工作区视图头部的补充说明（截断 / 未跟踪文件不计行数），两者都没有时返回空串不渲染 */
+function worktreeNotes(summary: WorktreeSummary, t: Translate): string {
+	const notes: string[] = [];
+	if (summary.truncated) notes.push(t("diff.truncatedNote"));
+	if (summary.untracked > 0) notes.push(t("diff.untrackedNote", { count: summary.untracked }));
+	return notes.join(" · ");
+}
+
 function BranchRow() {
 	const activeSessionId = useSessionsStore((s) => s.activeSessionId);
 	const cwd = useSessionsStore(selectActiveCwd);
@@ -90,25 +96,32 @@ function BranchRow() {
 }
 
 /**
- * 右侧 diff 浮层抽屉：固定宽度、transform 进退，不参与聊天列布局。
- * 关闭只走顶栏按钮 / 面板关闭按钮 / Esc；点击聊天区不收起，便于对照消息与变更。
- * 按轮次倒序分组（最近一轮在上）；分段开关「全部 / 最近一轮」；
- * chip 跳转 = stores/ui.ts 的 diffFocus → 这里直接操作 DOM（开卡片 + 滚动定位 + 闪烁）。
- * 开关状态内存态不持久化（重启统一关闭，用户已定）。
+ * 变更面板（右侧栏 changes tab 的内容，外壳与关闭由 PanelShell 负责）。
+ * 两个视图：工作区（git 工作区对 HEAD 的真实改动）与按轮（本会话 edit/write 流水）。
+ * 按轮次倒序分组（最近一轮在上）；chip 跳转 = stores/ui.ts 的 diffFocus →
+ * 这里直接操作 DOM（开卡片 + 滚动定位 + 闪烁）。
+ * 视图与范围放 store：切 tab / 关再开不丢用户选择。
  */
 export function DiffSidebar() {
 	const t = useT();
-	const open = useUiStore((s) => s.diffSidebarOpen);
-	const setOpen = useUiStore((s) => s.setDiffSidebarOpen);
 	const diffFocus = useUiStore((s) => s.diffFocus);
 	const clearDiffFocus = useUiStore((s) => s.clearDiffFocus);
+	const view = useUiStore((s) => s.diffView);
+	const setView = useUiStore((s) => s.setDiffView);
+	const scope = useUiStore((s) => s.diffScope);
+	const setScope = useUiStore((s) => s.setDiffScope);
 	const activeSessionId = useSessionsStore((s) => s.activeSessionId);
 	const sessionCwd = useSessionsStore(selectActiveCwd);
 	const messages = useTranscriptStore((s) =>
 		activeSessionId ? s.bySession[activeSessionId]?.messages : undefined,
 	);
 	const turnChanges = useMemo(() => (messages ? deriveTurnChanges(messages) : EMPTY_TURNS), [messages]);
-	const [scope, setScope] = useState<"all" | "latest">("all");
+	// 面板只在它可见时挂载（RightPanel 负责），所以这里只按视图开关数据源
+	const worktree = useWorktreeChanges({
+		cwd: sessionCwd,
+		sessionId: activeSessionId,
+		enabled: view === "worktree",
+	});
 	const visibleTurns = useMemo(
 		() => (scope === "latest" ? turnChanges.slice(-1) : turnChanges),
 		[turnChanges, scope],
@@ -120,90 +133,13 @@ export function DiffSidebar() {
 	const totalRemoved = visibleTurns.reduce((s, tc) => s + tc.totalRemoved, 0);
 	const bodyRef = useRef<HTMLDivElement>(null);
 
-	// 宽度拖拽改变（支持本地记忆）
-	const [width, setWidth] = useState(() => {
-		const saved = localStorage.getItem("percho_diff_sidebar_width");
-		return saved ? Math.max(320, Math.min(1200, Number(saved))) : 420;
-	});
-	const [resizing, setResizing] = useState(false);
-	const draggingRef = useRef(false);
-	const startXRef = useRef(0);
-	const startWidthRef = useRef(0);
-	const handleRef = useRef<HTMLDivElement | null>(null);
-	const pointerIdRef = useRef<number | null>(null);
-
-	const finishResize = useCallback(() => {
-		if (!draggingRef.current) return;
-		draggingRef.current = false;
-		document.body.style.cursor = "";
-		setResizing(false);
-		const pointerId = pointerIdRef.current;
-		pointerIdRef.current = null;
-		if (handleRef.current && pointerId !== null && handleRef.current.hasPointerCapture(pointerId)) {
-			handleRef.current.releasePointerCapture(pointerId);
-		}
-	}, []);
-
-	useEffect(() => {
-		const onBlurOrHide = () => finishResize();
-		window.addEventListener("blur", onBlurOrHide);
-		document.addEventListener("visibilitychange", onBlurOrHide);
-		return () => {
-			window.removeEventListener("blur", onBlurOrHide);
-			document.removeEventListener("visibilitychange", onBlurOrHide);
-		};
-	}, [finishResize]);
-
-	const onPointerDownResize = useCallback(
-		(e: React.PointerEvent<HTMLDivElement>) => {
-			if (e.button !== 0) return;
-			draggingRef.current = true;
-			handleRef.current = e.currentTarget;
-			pointerIdRef.current = e.pointerId;
-			startXRef.current = e.clientX;
-			startWidthRef.current = width;
-			e.currentTarget.setPointerCapture(e.pointerId);
-			document.body.style.cursor = "col-resize";
-			setResizing(true);
-			e.preventDefault();
-		},
-		[width],
-	);
-
-	const onPointerMoveResize = useCallback(
-		(e: React.PointerEvent<HTMLDivElement>) => {
-			if (!draggingRef.current) return;
-			if (e.buttons === 0) {
-				finishResize();
-				return;
-			}
-			const delta = startXRef.current - e.clientX;
-			const maxWidth = Math.round(window.innerWidth * 0.85);
-			const nextWidth = Math.max(320, Math.min(maxWidth, startWidthRef.current + delta));
-			setWidth(nextWidth);
-			localStorage.setItem("percho_diff_sidebar_width", String(nextWidth));
-		},
-		[finishResize],
-	);
-
-	// 浮层保持常驻，点击聊天区不收起；Esc 是关闭按钮之外的键盘出口。
-	useEffect(() => {
-		if (!open) return;
-		const onKeyDown = (e: KeyboardEvent) => {
-			if (e.key === "Escape") {
-				setOpen(false);
-				// 兜底复位：无论何时退出侧栏，强制重置外层主容器可能残留的横向偏移
-				const appRoot = document.querySelector<HTMLElement>(".app-layout-root");
-				if (appRoot) appRoot.scrollLeft = 0;
-			}
-		};
-		window.addEventListener("keydown", onKeyDown);
-		return () => window.removeEventListener("keydown", onKeyDown);
-	}, [open, setOpen]);
-
-	// chip → 侧栏跳转：目标不在当前分段时先切「全部」（effect 随 visibleTurns 变化重跑），再定位
+	// chip → 侧栏跳转：目标只存在于按轮视图，先切视图再定位（目标不在当前分段时先切「全部」，effect 随 visibleTurns 变化重跑）
 	useEffect(() => {
 		if (!diffFocus) return;
+		if (view !== "turns") {
+			setView("turns");
+			return;
+		}
 		const inScope = visibleTurns.some((tc) =>
 			tc.files.some((f) => f.sections.some((s) => s.toolCallKey === diffFocus.sectionKey)),
 		);
@@ -235,33 +171,49 @@ export function DiffSidebar() {
 		const appRoot = document.querySelector<HTMLElement>(".app-layout-root");
 		if (appRoot && appRoot.scrollLeft !== 0) appRoot.scrollLeft = 0;
 		clearDiffFocus();
-	}, [diffFocus, visibleTurns, clearDiffFocus]);
+	}, [diffFocus, visibleTurns, clearDiffFocus, view, setView, setScope]);
 
 	return (
-		<aside
-			className={`diff-sidebar${open ? " open" : ""}${resizing ? " is-resizing" : ""}`}
-			style={{ width: `${width}px`, maxWidth: "85vw" }}
-			aria-hidden={!open}
-			inert={!open}
-		>
-			{/* 拖拽改变侧栏宽度把手 */}
-			<div
-				className="diff-resize-handle"
-				onPointerDown={onPointerDownResize}
-				onPointerMove={onPointerMoveResize}
-				onPointerUp={finishResize}
-				onPointerCancel={finishResize}
-				onLostPointerCapture={finishResize}
-				title="拖拽改变侧栏宽度"
-			/>
-			<div className="diff-sidebar-in">
-				<div className="diff-side-head">
-					<span className="diff-side-title">{t("diff.title")}</span>
-					<span className="diff-side-sum">
-						{t("diff.filesSummary", { count: totalFiles })} ·{" "}
-						<span className="turn-diff-added">+{totalAdded}</span>{" "}
-						<span className="turn-diff-removed">−{totalRemoved}</span>
+		<>
+			<div className="rp-toolbar">
+				<span className="diff-side-sum">
+					{t("diff.filesSummary", {
+						count: view === "worktree" ? worktree.summary.files : totalFiles,
+					})}
+					{" · "}
+					<span className="turn-diff-added">
+						+{view === "worktree" ? worktree.summary.added : totalAdded}
+					</span>{" "}
+					<span className="turn-diff-removed">
+						−{view === "worktree" ? worktree.summary.removed : totalRemoved}
 					</span>
+				</span>
+				<div className="diff-seg" role="tablist">
+					<button
+						type="button"
+						className={view === "worktree" ? "on" : ""}
+						onClick={() => setView("worktree")}
+					>
+						{t("diff.viewWorktree")}
+					</button>
+					<button type="button" className={view === "turns" ? "on" : ""} onClick={() => setView("turns")}>
+						{t("diff.viewTurns")}
+					</button>
+				</div>
+				{view === "worktree" && (
+					<button
+						type="button"
+						className="rp-icon-btn"
+						onClick={worktree.reload}
+						title={t("diff.refresh")}
+						aria-label={t("diff.refresh")}
+					>
+						<RefreshIcon />
+					</button>
+				)}
+			</div>
+			{view === "turns" && (
+				<div className="rp-toolbar rp-toolbar-sub">
 					<div className="diff-seg" role="tablist">
 						<button type="button" className={scope === "all" ? "on" : ""} onClick={() => setScope("all")}>
 							{t("diff.scopeAll")}
@@ -274,47 +226,49 @@ export function DiffSidebar() {
 							{t("diff.scopeLatest")}
 						</button>
 					</div>
-					<button
-						type="button"
-						className="diff-side-close"
-						onClick={() => {
-							setOpen(false);
-							const appRoot = document.querySelector<HTMLElement>(".app-layout-root");
-							if (appRoot) appRoot.scrollLeft = 0;
-						}}
-						aria-label={t("common.close")}
-					>
-						<CloseIcon />
-					</button>
 				</div>
-				<BranchRow />
-				<div className="diff-side-scroll" ref={bodyRef}>
-					{totalFiles === 0 ? (
-						<div className="diff-side-empty">{t("diff.empty")}</div>
-					) : (
-						groups.map((tc, gi) => (
-							<div className="diff-turn-group" key={tc.turnIndex}>
-								<div className="diff-tg-head">
-									<span className="diff-tg-title">{t("diff.turnLabel", { n: tc.turnIndex + 1 })}</span>
-									<span className="diff-tg-sum">
-										<span className="turn-diff-added">+{tc.totalAdded}</span>{" "}
-										<span className="turn-diff-removed">−{tc.totalRemoved}</span>
-									</span>
-								</div>
-								{tc.files.map((f, fi) => (
-									<DiffFileCard
-										key={`${tc.turnIndex}:${f.path}`}
-										file={f}
-										cwd={sessionCwd}
-										/* 默认只展开「最近一轮组的第一张卡」，其余收起 */
-										defaultOpen={gi === 0 && fi === 0}
-									/>
-								))}
+			)}
+			{view === "worktree" && (worktree.summary.untracked > 0 || worktree.summary.truncated) && (
+				<div className="diff-side-note-row">
+					<span className="diff-side-note">{worktreeNotes(worktree.summary, t)}</span>
+				</div>
+			)}
+			<BranchRow />
+			<div className="diff-side-scroll" ref={bodyRef}>
+				{view === "worktree" ? (
+					<WorktreeDiff
+						cwd={sessionCwd}
+						rows={worktree.rows}
+						loading={worktree.loading}
+						notGitRepo={worktree.notGitRepo}
+						error={worktree.error}
+						version={worktree.version}
+					/>
+				) : totalFiles === 0 ? (
+					<div className="diff-side-empty">{t("diff.emptyTurns")}</div>
+				) : (
+					groups.map((tc, gi) => (
+						<div className="diff-turn-group" key={tc.turnIndex}>
+							<div className="diff-tg-head">
+								<span className="diff-tg-title">{t("diff.turnLabel", { n: tc.turnIndex + 1 })}</span>
+								<span className="diff-tg-sum">
+									<span className="turn-diff-added">+{tc.totalAdded}</span>{" "}
+									<span className="turn-diff-removed">−{tc.totalRemoved}</span>
+								</span>
 							</div>
-						))
-					)}
-				</div>
+							{tc.files.map((f, fi) => (
+								<DiffFileCard
+									key={`${tc.turnIndex}:${f.path}`}
+									file={f}
+									cwd={sessionCwd}
+									/* 默认只展开「最近一轮组的第一张卡」，其余收起 */
+									defaultOpen={gi === 0 && fi === 0}
+								/>
+							))}
+						</div>
+					))
+				)}
 			</div>
-		</aside>
+		</>
 	);
 }

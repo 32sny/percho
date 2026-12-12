@@ -28,6 +28,10 @@ const MAX_BUFFER = 64 * 1024 * 1024;
 const DEFAULT_TIMEOUT_MS = 20_000;
 const MAX_ENTRIES = 1_000;
 const MAX_PATCH_CHARS = 120_000;
+/** 空设备路径：对比未跟踪文件时作为「新增前」的一侧。Git for Windows 也识别 /dev/null（实测）。 */
+const NULL_DEVICE = "/dev/null";
+/** `git diff --no-index` 用退出码表达「两边确有差异」，语义上不是失败。 */
+const NO_INDEX_DIFF_EXIT = 1;
 
 /** One record per commit; fields are unit-separated (%x1f), records are group-separated (%x1e). */
 const LOG_FORMAT = ["%H", "%h", "%an", "%ae", "%aI", "%cI", "%D", "%s", "%b"].join("%x1f") + "%x1e";
@@ -35,7 +39,7 @@ const LOG_FORMAT = ["%H", "%h", "%an", "%ae", "%aI", "%cI", "%D", "%s", "%b"].jo
 function runGit(
 	repoRoot: string,
 	args: string[],
-	options: { timeoutMs?: number; maxBuffer?: number } = {},
+	options: { timeoutMs?: number; maxBuffer?: number; allowExitCodes?: readonly number[] } = {},
 ): Promise<string> {
 	return new Promise((resolve, reject) => {
 		execFile(
@@ -54,6 +58,11 @@ function runGit(
 			},
 			(error, stdout, stderr) => {
 				if (error) {
+					// 只有显式声明的退出码才当成功（`diff --no-index` 的 1 = 有差异）
+					if (typeof error.code === "number" && options.allowExitCodes?.includes(error.code)) {
+						resolve(stdout);
+						return;
+					}
 					const message = String(stderr || "").trim() || error.message || "git failed";
 					const gitError = new Error(message);
 					(gitError as any).code = "GIT_FAILED";
@@ -435,6 +444,42 @@ export async function getGitShow(options: GitShowOptions): Promise<GitShowResult
 	return { ok: true, repo: root, ref, commit: meta, files, patch };
 }
 
+/** 该路径是否被 git 完全忽略跟踪（未跟踪文件在 `git diff HEAD` 里不产出任何东西）。 */
+async function isUntrackedFile(root: string, rel: string): Promise<boolean> {
+	const listed = await runGit(root, ["ls-files", "--others", "--exclude-standard", "--", rel]);
+	return listed.trim().length > 0;
+}
+
+/**
+ * 未跟踪文件的单文件工作区 diff：拿空设备当「新增前」一侧，生成真实 unified patch。
+ * 不用 `git diff HEAD -- <path>`——git 不跟踪它就什么都不输出，新建文件会整类看不见。
+ */
+async function untrackedFileDiff(root: string, rel: string): Promise<{ file: GitFileChange; patch: string }> {
+	const allowExitCodes = [NO_INDEX_DIFF_EXIT];
+	const sizes = parseNumstat(
+		await runGit(root, ["diff", "--no-color", "--no-index", "--numstat", "--", NULL_DEVICE, rel], {
+			allowExitCodes,
+		}),
+	)[0];
+	const patch = truncateText(
+		await runGit(root, ["diff", "--no-color", "--no-index", "--unified=3", "--", NULL_DEVICE, rel], {
+			allowExitCodes,
+		}),
+	);
+	return {
+		file: {
+			status: "A",
+			score: null,
+			path: rel,
+			origPath: null,
+			additions: sizes?.additions ?? null,
+			deletions: sizes?.deletions ?? null,
+			binary: sizes?.binary ?? false,
+		},
+		patch,
+	};
+}
+
 export async function getGitDiff(options: GitDiffOptions): Promise<GitDiffResult> {
 	const root = await getRepoRootOrThrow(options.cwd);
 	const base = options.base ? requireRef(options.base, "base") : "HEAD";
@@ -446,6 +491,19 @@ export async function getGitDiff(options: GitDiffOptions): Promise<GitDiffResult
 	const wantStat = options.stat !== false;
 	const rel = options.path ? requireRepoPath(options.path) : null;
 	const range = target ? [base, target] : [base];
+
+	// 未跟踪文件只在「工作区 vs 单引用」形态下有意义：范围 diff 里它两边都不存在，不该注入。
+	if (rel && target === null && (await isUntrackedFile(root, rel))) {
+		const single = await untrackedFileDiff(root, rel);
+		return {
+			ok: true,
+			repo: root,
+			base,
+			target,
+			files: [single.file],
+			patch: wantPatch ? single.patch : null,
+		};
+	}
 
 	const nameArgs = ["diff", "--no-color", "--name-status", ...range];
 	const numArgs = ["diff", "--no-color", "--numstat", ...range];

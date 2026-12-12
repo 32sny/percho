@@ -90,7 +90,7 @@ export function TurnDiffChip({
 	entering: boolean;
 }) {
 	const t = useT();
-	const setDiffSidebarOpen = useUiStore((s) => s.setDiffSidebarOpen);
+	const openRightPanel = useUiStore((s) => s.openRightPanel);
 	const setDiffFocus = useUiStore((s) => s.setDiffFocus);
 	/** 相对路径文件行的解析基准（变更行里的路径是模型原样给出的，可能是相对的） */
 	const cwd = useSessionsStore(selectActiveCwd);
@@ -108,7 +108,7 @@ export function TurnDiffChip({
 	}
 
 	const jumpTo = (sectionKey?: string) => {
-		setDiffSidebarOpen(true);
+		openRightPanel("changes");
 		if (sectionKey) setDiffFocus(sectionKey);
 	};
 	const fileCount = changes.files.length;

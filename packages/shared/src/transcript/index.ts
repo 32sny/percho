@@ -24,7 +24,7 @@ export {
 	summarizeCategories,
 	type ToolCategory,
 } from "./meta-summary";
-export { type PatchHunk, type PatchLine, parsePatch, patchStat } from "./parse-patch";
+export { type PatchHunk, type PatchLine, parsePatch, patchStat, patchTruncation } from "./parse-patch";
 export { appendOptimisticUserMessage, removeOptimisticUserMessage } from "./pending-user";
 export { REDUCED_EVENT_TYPES, type ReducedEventTypeName, reduceEvent } from "./reducer";
 export {

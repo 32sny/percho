@@ -5,6 +5,8 @@ export interface ViewportProps {
 	artifact: ArtifactItem | null;
 	viewMode: "preview" | "code";
 	zoom: number;
+	/** 磁盘内容还在读：此时不能挂空 iframe，否则后续 srcdoc 更新不一定重绘 */
+	loading?: boolean;
 }
 
 function escapeHtml(text: string): string {
@@ -99,7 +101,7 @@ function renderSimpleMarkdown(md: string, isDark: boolean): string {
 	</style></head><body>${html.join("\n")}</body></html>`;
 }
 
-export const Viewport = memo(function Viewport({ artifact, viewMode, zoom }: ViewportProps) {
+export const Viewport = memo(function Viewport({ artifact, viewMode, zoom, loading = false }: ViewportProps) {
 	const isDark = typeof document !== "undefined" && document.documentElement.classList.contains("dark");
 
 	const srcDoc = useMemo(() => {
@@ -151,12 +153,19 @@ export const Viewport = memo(function Viewport({ artifact, viewMode, zoom }: Vie
 							height: `${100 / zoomScale}%`,
 						}}
 					>
-						<iframe
-							title={`Preview: ${artifact.fileName}`}
-							className="art-preview-iframe"
-							srcDoc={srcDoc}
-							sandbox="allow-scripts allow-modals"
-						/>
+						{srcDoc ? (
+							<iframe
+								key={`${artifact.path}:${srcDoc.length}`}
+								title={`Preview: ${artifact.fileName}`}
+								className="art-preview-iframe"
+								srcDoc={srcDoc}
+								sandbox="allow-scripts allow-modals"
+							/>
+						) : (
+							/* 空 srcdoc 先挂上 iframe 的话，后续内容到位在 Electron 里不一定重绘，
+							   表现就是「点一下源码才显示」；所以没内容就先不挂，到位了再创建。 */
+							<div className="art-preview-placeholder">{loading ? "载入中…" : "该文件没有可预览内容"}</div>
+						)}
 					</div>
 				</div>
 			) : (

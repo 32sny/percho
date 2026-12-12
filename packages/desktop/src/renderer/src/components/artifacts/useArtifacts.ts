@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useSessionsStore } from "../../stores/sessions";
 import { useTranscriptStore } from "../../stores/transcript";
 import { useUiStore } from "../../stores/ui";
+import { useWorkspaceFileContent } from "./use-artifact-content";
 
 export interface ArtifactItem {
 	id: string;
@@ -71,6 +72,17 @@ function applyEditsSafe(baseText: string, edits: unknown): string {
 		}
 	}
 	return current;
+}
+
+/** 内容来源与状态：磁盘优先，transcript 重建只作回落（窗口外的文件重建出来是空的） */
+export interface ArtifactContentInfo {
+	source: "disk" | "session";
+	loading: boolean;
+	/** 磁盘文件超过读取上限，只展示了前 2MB */
+	truncated: boolean;
+	/** 二进制文件：内容为空串，不假装是空文件 */
+	binary: boolean;
+	bytes: number | null;
 }
 
 export function useArtifacts() {
@@ -180,9 +192,29 @@ export function useArtifacts() {
 		return firstPreviewable || artifacts[0]!; // The empty-array guard above guarantees the first artifact exists.
 	}, [artifacts, activeArtifactId, diffFocus]);
 
+	const activePath = activeArtifact?.path ?? null;
+	const { file: disk, loading: loadingDisk } = useWorkspaceFileContent(activePath);
+
+	const fromDisk = activeArtifact !== null && disk !== null && disk.path === activeArtifact.path;
+	const resolvedActive = useMemo(() => {
+		if (!activeArtifact || !fromDisk || !disk) return activeArtifact;
+		// 二进制：内容置空并关掉预览，由界面明说原因而不是显示空白
+		if (disk.binary) return { ...activeArtifact, content: "", previewable: false };
+		return { ...activeArtifact, content: disk.content };
+	}, [activeArtifact, disk, fromDisk]);
+
+	const contentInfo: ArtifactContentInfo = {
+		source: fromDisk ? "disk" : "session",
+		loading: loadingDisk,
+		truncated: fromDisk && disk ? disk.truncated : false,
+		binary: fromDisk && disk ? disk.binary : false,
+		bytes: fromDisk && disk ? disk.bytes : null,
+	};
+
 	return {
 		artifacts,
-		activeArtifact,
+		activeArtifact: resolvedActive,
+		contentInfo,
 		setActiveArtifactId,
 	};
 }

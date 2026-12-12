@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parsePatch, patchStat } from "./parse-patch";
+import { parsePatch, patchStat, patchTruncation } from "./parse-patch";
 
 /**
  * 回归点：hunk 内以 `--` / `++` 开头的**增删行**不能被当成文件头丢掉。
@@ -33,6 +33,30 @@ describe("parsePatch", () => {
 	it("空输入与非字符串不抛错", () => {
 		expect(parsePatch("")).toEqual([]);
 		expect(parsePatch(undefined as unknown as string)).toEqual([]);
+	});
+
+	it("后端截断标记不当 ctx 行（否则凭空多一个假行号）", () => {
+		const patch = [
+			"--- a/big.ts",
+			"+++ b/big.ts",
+			"@@ -1,2 +1,2 @@",
+			" keep",
+			"+added",
+			"… [truncated 4096 characters]",
+		].join("\n");
+		const hunks = parsePatch(patch);
+		expect(hunks[0]?.lines.map((l) => l.kind)).toEqual(["ctx", "add"]);
+		expect(patchTruncation(patch)).toBe(4096);
+	});
+});
+
+describe("patchTruncation", () => {
+	it("未截断返回 null", () => {
+		expect(patchTruncation("@@ -1 +1 @@\n-a\n+b")).toBeNull();
+	});
+
+	it("识别后端追加的字符数", () => {
+		expect(patchTruncation("x\n… [truncated 120 characters]")).toBe(120);
 	});
 });
 

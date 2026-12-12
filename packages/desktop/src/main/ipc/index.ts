@@ -15,6 +15,7 @@ import { forward, sendToRenderer } from "./send";
 import { registerSessionsIpc } from "./sessions";
 import { registerSettingsIpc } from "./settings";
 import { registerUiPluginsIpc } from "./ui-plugins";
+import { registerWorkspaceIpc } from "./workspace";
 
 /**
  * IPC 注册组合入口：按域拆在 ./sessions ./settings ./packages ./app ./ui-plugins 五个文件，
@@ -34,6 +35,7 @@ export function registerIpc(
 	registerPackagesIpc(backend);
 	registerAppIpc(backend);
 	registerGitIpc();
+	registerWorkspaceIpc();
 	registerExtensionDialogIpc(backend);
 	registerUiPluginsIpc(uiPluginsManager);
 	registerLanIpc(lan);

@@ -1544,67 +1544,117 @@ code {
 	}
 }
 
-/* ---- 右侧 diff 浮层抽屉 ----
-   只动画 transform/opacity，不改聊天列宽度：有内容的长会话也不会逐帧重排 Markdown、
-   触发 MessageList ResizeObserver 贴底。面板常驻 DOM，关闭态移出视口并禁用命中。 */
-.diff-sidebar {
+/* ---- 右侧栏外壳（变更 / Git 透镜 / 产物 共用）----
+   与主区域并列（in-flow flex 子项），不再盖在聊天区上：开合只改一次布局宽度，
+   宽度本身不做过渡——宽度动画会让 MessageList 逐帧重排（它有 ResizeObserver 贴底跟随）。
+   窄窗自动收窄，下限 360px（聊天列随后让位），上限 42vw。 */
+.rp-panel {
+	flex: 0 0 auto;
+	position: relative;
+	width: clamp(360px, var(--rp-width, 480px), 42vw);
+	overflow: hidden;
+	border-left: 1px solid var(--color-border);
+	background: var(--color-canvas);
+	contain: layout paint;
+}
+/* 收起态：不占宽（内容早已卸载，留个零宽壳子给焦点门禁 inert） */
+.rp-panel:not(.rp-open) {
+	width: 0;
+	border-left: none;
+}
+/* 产物面板最大化：宽一点但必须给聊天列留下能看的宽度 */
+.rp-panel.is-expanded {
+	width: min(60vw, 1200px);
+}
+/* 拖拽把手：透明无色，只是加宽命中区 */
+.rp-resize-handle {
 	position: absolute;
 	inset-block: 0;
-	right: 0;
-	z-index: 30;
-	width: min(420px, 38vw);
-	overflow: hidden;
-	border-radius: 12px 0 0 12px;
-	background: var(--color-canvas);
-	box-shadow: var(--shadow-pop);
-	opacity: 0.98;
-	transform: translate3d(calc(100% + 28px), 0, 0);
-	pointer-events: none;
-	will-change: transform;
-	transition:
-		transform 0.34s cubic-bezier(0.32, 0.72, 0, 1),
-		opacity 0.18s ease;
-}
-.diff-sidebar.open {
-	opacity: 1;
-	transform: translate3d(0, 0, 0);
-	pointer-events: auto;
-}
-.diff-sidebar.is-resizing {
-	transition: none !important;
-}
-.diff-resize-handle {
-	position: absolute;
-	top: 0;
-	left: -4px;
-	bottom: 0;
-	width: 8px;
+	left: -3px;
+	width: 6px;
 	cursor: col-resize;
-	z-index: 50;
-	background: transparent;
-	border: 0;
-	margin: 0;
-	touch-action: none;
+	z-index: 2;
 }
-.diff-sidebar-in {
-	width: 100%;
-	height: 100%;
+.rp-in {
 	display: flex;
 	flex-direction: column;
-	background: var(--color-canvas);
+	height: 100%;
+	min-height: 0;
 }
-.diff-side-head {
+.rp-tabs {
+	flex: none;
+	display: flex;
+	align-items: center;
+	gap: 2px;
+	padding: 10px 12px 6px;
+	border-bottom: 1px solid var(--color-border);
+}
+.rp-tab {
+	border: none;
+	background: none;
+	cursor: pointer;
+	padding: 4px 9px;
+	border-radius: 7px;
+	font-size: calc(12.5px * var(--fs-ui-scale, 1));
+	color: var(--color-ink-faint);
+	transition:
+		color 0.15s,
+		background-color 0.15s;
+}
+.rp-tab:hover {
+	color: var(--color-ink-2);
+	background: var(--color-hover);
+}
+.rp-tab.on {
+	color: var(--color-ink);
+	background: var(--color-hover);
+	font-weight: 600;
+}
+/* 图标按钮：tab 条的关闭按钮与各面板工具栏的刷新 / 展开共用 */
+.rp-icon-btn {
+	border: none;
+	background: none;
+	cursor: pointer;
+	color: var(--color-ink-dim);
+	border-radius: 8px;
+	padding: 6px;
+	display: flex;
+	align-items: center;
+	transition:
+		background 0.15s,
+		color 0.15s;
+}
+.rp-icon-btn:hover {
+	background: var(--color-hover);
+	color: var(--color-ink);
+}
+.rp-icon-btn:disabled {
+	opacity: 0.45;
+	cursor: default;
+}
+/* 关闭按钮靠右：写在基础规则之后，避免特异性倒挂（noDescendingSpecificity） */
+.rp-tabs .rp-icon-btn {
+	margin-left: auto;
+}
+/* 面板内容槽：每个面板自己的工具栏行 + 内容都放在这里面 */
+.rp-body {
+	flex: 1;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+}
+/* 面板工具栏行（汇总 / 视图分段 / 刷新）：三个 tab 共用一套水平节奏 */
+.rp-toolbar {
 	flex: none;
 	display: flex;
 	align-items: center;
 	gap: 10px;
-	padding: 12px 14px 6px;
+	padding: 8px 14px 6px;
 }
-.diff-side-title {
-	font-size: calc(13px * var(--fs-ui-scale, 1));
-	font-weight: 600;
-	color: var(--color-ink);
+.rp-toolbar-sub {
+	padding-top: 0;
 }
+
 /* 分支行：header 下方幽灵文字行（⎇ 分支名），分隔线从 head 移到此处（head+branch 同为一组头部） */
 .diff-side-branch {
 	position: relative;
@@ -1686,6 +1736,16 @@ code {
 	font-variant-numeric: tabular-nums;
 	white-space: nowrap;
 }
+
+/* 头部幽灵说明行（未跟踪文件不计行数 / 列表截断）：与分支行同一视觉层级，但不带分隔线 */
+.diff-side-note-row {
+	flex: none;
+	padding: 0 14px 8px;
+}
+.diff-side-note {
+	font-size: calc(11.5px * var(--fs-ui-scale, 1));
+	color: var(--color-ink-faint);
+}
 .diff-seg {
 	display: flex;
 	background: var(--color-hover);
@@ -1712,23 +1772,7 @@ code {
 	color: var(--color-ink);
 	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
 }
-.diff-side-close {
-	border: none;
-	background: none;
-	cursor: pointer;
-	color: var(--color-ink-dim);
-	border-radius: 8px;
-	padding: 6px;
-	display: flex;
-	align-items: center;
-	transition:
-		background 0.15s,
-		color 0.15s;
-}
-.diff-side-close:hover {
-	background: var(--color-hover);
-	color: var(--color-ink);
-}
+
 .diff-side-scroll {
 	flex: 1;
 	overflow-y: auto;
@@ -1929,6 +1973,14 @@ code {
 	color: var(--color-ink-dim);
 	background: var(--color-hover);
 }
+/* 后端 patch 截断提示：必须显式说，不能当普通 diff 行让用户以为文件里有这行 */
+.diff-truncated {
+	padding: 6px 10px;
+	border-top: 1px dashed var(--color-border);
+	background: var(--color-hover);
+	font-size: calc(10.5px * var(--fs-code-scale, 1));
+	color: var(--color-ink-faint);
+}
 .diff-fallback {
 	margin: 0;
 	padding: 8px 10px;
@@ -1948,8 +2000,6 @@ code {
 	.diff-file-card.jump-flash {
 		animation: none;
 	}
-	.diff-sidebar,
-	.diff-sidebar-in,
 	.turn-diff-head,
 	.turn-diff-chev,
 	.diff-file-chev {
