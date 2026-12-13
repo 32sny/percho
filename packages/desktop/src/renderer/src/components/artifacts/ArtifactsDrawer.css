@@ -235,18 +235,14 @@
 	height: 100%;
 }
 
-/* markdown 预览：交给 markstream 渲染（与聊天同一套），这里只负责滚动与留白 */
+/* markdown 预览：交给 markstream 渲染（与聊天同一套），这里只负责滚动与留白。
+   注意：不要再给 table 写 display/width/max-width 覆盖——markstream 已用 .table-node-wrapper
+   (overflow-x:auto) + .table-node(width:100%) 处理宽表格，外部覆盖会把列宽挤扁、末列溢出面板。 */
 .art-md-scroll {
 	height: 100%;
 	overflow: auto;
 	padding: 20px 24px 32px;
 	font-size: calc(13.5px * var(--fs-ui-scale, 1));
-}
-/* 文档里的表格常常超宽：允许横向滑动，不把面板撑破 */
-.art-md-scroll table {
-	max-width: 100%;
-	display: block;
-	overflow-x: auto;
 }
 
 .art-preview-iframe {
