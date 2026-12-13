@@ -246,10 +246,12 @@
 }
 /* 窄侧栏里的表格：markstream 把 table 设为 width:100%，四列表格在 420px 下会被压成
    「末列只剩几十像素、中文逐字换行」。给它一个最小单元格宽度：宽不下就由它自带的
-   .table-node-wrapper 横向滚动，而不是把文字挤成壁纸。 */
+   .table-node-wrapper 横向滚动，而不是把文字挤成壁纸。
+   max-width 是第二道门：散文型长列会撑得整张表很宽，超过 32 字宽就折行（接近 Typora 观感）。 */
 .art-md-scroll :where(.markstream-react) .table-node th,
 .art-md-scroll :where(.markstream-react) .table-node td {
 	min-width: 8em;
+	max-width: 32em;
 }
 
 .art-preview-iframe {
