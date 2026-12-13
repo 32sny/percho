@@ -1,4 +1,5 @@
 import { memo, useMemo } from "react";
+import { stripFrontmatter } from "./preview-markdown";
 import type { ArtifactItem } from "./useArtifacts";
 
 export interface ViewportProps {
@@ -107,7 +108,8 @@ export const Viewport = memo(function Viewport({ artifact, viewMode, zoom, loadi
 	const srcDoc = useMemo(() => {
 		if (!artifact?.content) return "";
 		if (artifact.fileType === "markdown") {
-			return renderSimpleMarkdown(artifact.content, isDark);
+			// 项目文档都带 YAML frontmatter：预览里敲掉，不然开头会是一堆「类型/状态/创建」正文
+			return renderSimpleMarkdown(stripFrontmatter(artifact.content), isDark);
 		}
 		if (artifact.fileType === "svg") {
 			const svgBg = isDark ? "#0d1117" : "#ffffff";
