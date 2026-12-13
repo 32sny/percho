@@ -137,6 +137,8 @@ export const zh = {
 		controlStale: "队列状态已变化，请确认后重试",
 		controlBusy: "正在处理上一次操作，稍后再试",
 		controlActionFailed: "队列操作失败，请重试",
+		queueItemGone: "这条排队消息已不在队列中，队列已刷新",
+		queueControlUnavailable: "该会话的排队通道已失效，排队消息已清除；请重新输入后再发送",
 		recoverDraftConflict: "输入框已有未发送内容，请先发送或清空，再取回排队消息",
 		placeholderBlocked: "停止超时：旧任务尚未结束，结束后需手动重发",
 		placeholderInterrupting: "正在停止当前任务…",

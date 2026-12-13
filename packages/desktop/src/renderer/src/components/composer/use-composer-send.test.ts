@@ -892,6 +892,67 @@ describe("useComposerSend 消息控制路径（submitMessage 三态）", () => {
 		expect(useDraftStore.getState().bySession.s1?.recovery).toEqual(recovery);
 	});
 
+	it("取消排队被 busy 拒绝：给「正在处理上一次操作」的具体提示，不笼统报失败", async () => {
+		useTranscriptStore.getState().setControlSnapshot("s1", snap());
+		mocks.changePendingMessage.mockResolvedValueOnce(fail("busy"));
+		expect(await useComposerSend(makeOptions({})).changePending({ messageId: "m1" }, "discard")).toBe(false);
+		expect(mocks.toast).toHaveBeenCalledWith("warning", "composer.controlBusy");
+		expect(mocks.toast).not.toHaveBeenCalledWith("warning", "composer.controlActionFailed");
+	});
+
+	it("取消排队收到 not_found 且控制通道已不可用：清掉陈旧项并明说失效", async () => {
+		useTranscriptStore
+			.getState()
+			.setControlSnapshot("s1", snap({ items: [{ messageId: "m1", state: "held" }] }));
+		useDraftStore.getState().updateDraft("s1", (draft) => ({
+			...draft,
+			text: "keep",
+			recovery: { messageId: "m1", expectedRevision: 7 },
+		}));
+		mocks.changePendingMessage.mockResolvedValueOnce(fail("not_found", "Session is not active"));
+		mocks.getMessageControl.mockResolvedValueOnce(fail("not_found", "Session is not active"));
+		expect(await useComposerSend(makeOptions({})).changePending({ messageId: "m1" }, "discard")).toBe(false);
+		// 陈旧项必须从界面消失，否则三个按钮会永远弹同一句失败
+		expect(entry()?.control).toBeNull();
+		expect(useDraftStore.getState().bySession.s1).toMatchObject({ text: "keep" });
+		expect(useDraftStore.getState().bySession.s1?.recovery).toBeUndefined();
+		expect(mocks.toast).toHaveBeenCalledWith("warning", "composer.queueControlUnavailable");
+	});
+
+	it("取消排队收到 already_committed 且快照已无该项：刷新队列并清保护标记", async () => {
+		useTranscriptStore
+			.getState()
+			.setControlSnapshot("s1", snap({ items: [{ messageId: "m1", state: "held" }] }));
+		useDraftStore.getState().updateDraft("s1", (draft) => ({
+			...draft,
+			text: "keep",
+			recovery: { messageId: "m1", expectedRevision: 7 },
+		}));
+		mocks.changePendingMessage.mockResolvedValueOnce(fail("already_committed"));
+		mocks.getMessageControl.mockResolvedValueOnce(ok(snap({ revision: 9, items: [] })));
+		expect(await useComposerSend(makeOptions({})).changePending({ messageId: "m1" }, "discard")).toBe(false);
+		expect(entry()?.control?.revision).toBe(9);
+		expect(entry()?.control?.items).toEqual([]);
+		expect(useDraftStore.getState().bySession.s1?.recovery).toBeUndefined();
+		expect(mocks.toast).toHaveBeenCalledWith("warning", "composer.queueItemGone");
+	});
+
+	it("取消排队收到 not_found 但快照里该项仍在：不误清，按失败提示", async () => {
+		const recovery = { messageId: "m1", expectedRevision: 7 };
+		useTranscriptStore
+			.getState()
+			.setControlSnapshot("s1", snap({ items: [{ messageId: "m1", state: "held" }] }));
+		useDraftStore.getState().updateDraft("s1", (draft) => ({ ...draft, text: "keep", recovery }));
+		mocks.changePendingMessage.mockResolvedValueOnce(fail("not_found", "Message control is unavailable"));
+		mocks.getMessageControl.mockResolvedValueOnce(
+			ok(snap({ revision: 9, items: [{ messageId: "m1", state: "held" }] })),
+		);
+		expect(await useComposerSend(makeOptions({})).changePending({ messageId: "m1" }, "discard")).toBe(false);
+		expect(entry()?.control?.items).toHaveLength(1);
+		expect(useDraftStore.getState().bySession.s1?.recovery).toEqual(recovery);
+		expect(mocks.toast).toHaveBeenCalledWith("warning", "composer.controlActionFailed");
+	});
+
 	it("再次取回同一实体（上次出队未确认）：补完出队但不覆盖已编辑内容", async () => {
 		useTranscriptStore.getState().setControlSnapshot("s1", snap());
 		useDraftStore.getState().updateDraft("s1", (draft) => ({
@@ -1507,6 +1568,21 @@ describe("useComposerSend 消息控制路径（submitMessage 三态）", () => {
 		expect(mocks.toast).not.toHaveBeenCalled();
 		expect(useDraftStore.getState().bySession.s1).toMatchObject({ text: "取回内容" });
 		expect(useDraftStore.getState().bySession.s1?.recovery).toBeUndefined();
+	});
+
+	it("出队 not_found 且控制通道已不可用：内容保留在草稿里，解除保护并明说失效", async () => {
+		useTranscriptStore.getState().setControlSnapshot("s1", snap({ phase: "idle" }));
+		mocks.recoverPendingMessage.mockResolvedValue(
+			ok({ messageId: "m1", snapshot: snap({ revision: 8 }), payload: { text: "取回内容" } }),
+		);
+		mocks.changePendingMessage.mockResolvedValueOnce(fail("not_found", "Session is not active"));
+		mocks.getMessageControl.mockResolvedValueOnce(fail("not_found", "Session is not active"));
+		// 内容确实已回填：通道没了也不会回来，解除标记让 QueueBar 消失，不能永远提示「取回未完成」
+		expect(await useComposerSend(makeOptions({})).recoverPending({ messageId: "m1" })).toBe(true);
+		expect(useDraftStore.getState().bySession.s1).toMatchObject({ text: "取回内容" });
+		expect(useDraftStore.getState().bySession.s1?.recovery).toBeUndefined();
+		expect(entry()?.control).toBeNull();
+		expect(mocks.toast).toHaveBeenCalledWith("warning", "composer.queueControlUnavailable");
 	});
 
 	it("取消排队回执丢失且快照已换 runtime：不假成功，保留标记等重试", async () => {

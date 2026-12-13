@@ -145,6 +145,9 @@ export const en: Messages = {
 		controlStale: "Queue state changed — review and try again",
 		controlBusy: "Still processing the previous operation — try again shortly",
 		controlActionFailed: "Queue operation failed — please retry",
+		queueItemGone: "That queued message is no longer pending — the queue has been refreshed",
+		queueControlUnavailable:
+			"This session's queue is no longer reachable — the queued message has been cleared; type it again to resend",
 		recoverDraftConflict:
 			"The input already has unsent content — send or clear it before taking back a queued message",
 		placeholderBlocked: "Stop timed out: old task still running; resend manually once it ends",

@@ -117,6 +117,45 @@ async function refreshControl(api: NonNullable<ReturnType<typeof controlApi>>, s
 	}
 }
 
+/** 只清指向本实体的出队保护标记，不碰用户内容（取消排队 / 确认已失效共用） */
+function clearRecoveryMark(sessionId: string, messageId: string) {
+	useDraftStore
+		.getState()
+		.updateDraft(sessionId, (draft) =>
+			draft.recovery?.messageId === messageId ? { ...draft, recovery: undefined } : draft,
+		);
+}
+
+/**
+ * 「后端说找不到这条待发项」后的权威核对（not_found / already_committed 共用）。
+ *
+ * 同一个拒绝有两种完全不同的含义，不分清界面就没法自愈：
+ * - gone：记录已被消费出队（例如已取消、回执丢了）→ 同步新快照，界面项自己消失；
+ * - unavailable：整条控制通道都没了（runtime 被回收 / 会话已关闭）→ 界面上的项其实是陈旧快照，
+ *   必须在本地清掉并明说失效，否则它会永久钉住，三个按钮点几次都是同一句「操作失败」；
+ * - alive / stale / unknown：记录还在、版本对不上或通道抖动，保持原状交给上层提示，绝不误清。
+ */
+async function reconcilePendingItem(
+	api: NonNullable<ReturnType<typeof controlApi>>,
+	sessionId: string,
+	messageId: string,
+	expectedRuntimeId?: string | null,
+): Promise<"gone" | "alive" | "unavailable" | "stale" | "unknown"> {
+	try {
+		const res = await api.getMessageControl({ sessionId });
+		if (!res.ok) {
+			// 通道已不可用：留着陈旧项只会让每次点击都失败，清空后由下次发送重新拉权威快照
+			useTranscriptStore.getState().setControlSnapshot(sessionId, null);
+			return "unavailable";
+		}
+		useTranscriptStore.getState().setControlSnapshot(sessionId, res.value);
+		if (expectedRuntimeId && res.value.runtimeId !== expectedRuntimeId) return "stale";
+		return res.value.items.some((entry) => entry.messageId === messageId) ? "alive" : "gone";
+	} catch {
+		return "unknown";
+	}
+}
+
 /**
  * 取回（冻结 → 回填 → 确认出队）按会话的模块级互斥锁。
  *
@@ -748,22 +787,44 @@ export function useComposerSend(options: UseComposerSendOptions) {
 				if (action === "discard") {
 					// 后端确认取消排队后才释放该实体的保护关联；用户新写的内容、图片等仍归输入框所有。
 					// 只清指向本实体（item.messageId）的标记，不影响其他草稿。
-					useDraftStore
-						.getState()
-						.updateDraft(activeSessionId, (draft) =>
-							draft.recovery?.messageId === item.messageId ? { ...draft, recovery: undefined } : draft,
-						);
+					clearRecoveryMark(activeSessionId, item.messageId);
 				}
 				return true;
 			}
 			if (res.error.snapshot)
 				useTranscriptStore.getState().setControlSnapshot(activeSessionId, res.error.snapshot);
-			if (res.error.code === "stale_revision" || res.error.code === "stale_runtime") {
+			const code = res.error.code;
+			if (code === "stale_revision" || code === "stale_runtime") {
 				await refreshControl(api, activeSessionId);
 				pushToast("warning", "composer.controlStale");
-			} else {
-				pushToast("warning", "composer.controlActionFailed");
+				return false;
 			}
+			// 具体原因分开说：压成一句「操作失败」会让用户分不清该等还是该换做法
+			if (code === "busy") {
+				pushToast("warning", "composer.controlBusy");
+				return false;
+			}
+			if (code === "queue_full") {
+				pushToast("warning", "composer.queueFull");
+				return false;
+			}
+			if (code === "read_only") {
+				pushToast("warning", "composer.modeDisabledReadOnly");
+				return false;
+			}
+			// 其余拒绝（含 not_found / already_committed）先不下结论：拒绝不等于操作失败。
+			// 记录已出队或整条控制通道已失效时界面必须跟上，否则这条项会永远钉在 QueueBar 上、
+			// 点几次都是同一句失败。
+			const state = await reconcilePendingItem(api, activeSessionId, item.messageId);
+			if (state === "gone" || state === "unavailable") {
+				clearRecoveryMark(activeSessionId, item.messageId);
+				pushToast(
+					"warning",
+					state === "gone" ? "composer.queueItemGone" : "composer.queueControlUnavailable",
+				);
+				return false;
+			}
+			pushToast("warning", "composer.controlActionFailed");
 			return false;
 		} catch {
 			pushToast("warning", "composer.controlActionFailed");
@@ -815,19 +876,17 @@ export function useComposerSend(options: UseComposerSendOptions) {
 			}
 		};
 		/**
-		 * 权威核对：只有当前快照（必要时要求同 runtime）里确实没有这个实体，才能判断它已经不
-		 * 在待发集合里。绝不凭失败回执或旧快照假装成功。
+		 * 出队收尾：以权威快照判断原项是否真的不在待发集合里。
+		 * gone / unavailable 都说明它不会再被派发（后者是整条控制通道失效），此时草稿已 secured，
+		 * 解除保护标记即可；alive / stale / unknown 一律保留标记等用户重试，绝不凭一次失败回执
+		 * 或旧快照假装成功。
 		 */
-		const itemGone = async (id: string, expectedRuntimeId?: string | null): Promise<boolean> => {
-			try {
-				const res = await api.getMessageControl({ sessionId: activeSessionId });
-				if (!res.ok) return false;
-				useTranscriptStore.getState().setControlSnapshot(activeSessionId, res.value);
-				if (expectedRuntimeId && res.value.runtimeId !== expectedRuntimeId) return false;
-				return !res.value.items.some((entry) => entry.messageId === id);
-			} catch {
-				return false;
-			}
+		const settledAfterDiscard = async (id: string, expectedRuntimeId?: string | null): Promise<boolean> => {
+			const state = await reconcilePendingItem(api, activeSessionId, id, expectedRuntimeId);
+			if (state !== "gone" && state !== "unavailable") return false;
+			if (state === "unavailable") pushToast("warning", "composer.queueControlUnavailable");
+			finish();
+			return true;
 		};
 		try {
 			const existing = useDraftStore.getState().bySession[draftKey];
@@ -841,7 +900,8 @@ export function useComposerSend(options: UseComposerSendOptions) {
 				}
 				// 草稿本身是空的：标记可能指着一个早就不在队列里的实体（旧版本残留/已被受理）。
 				// 权威快照确认它确实不在时才清掉，否则旧标记会把整份草稿永久锁死。
-				if (!(await itemGone(existing.recovery.messageId))) {
+				const staleMark = await reconcilePendingItem(api, activeSessionId, existing.recovery.messageId);
+				if (staleMark !== "gone" && staleMark !== "unavailable") {
 					pushToast("warning", "composer.recoverDraftConflict");
 					return false;
 				}
@@ -910,10 +970,7 @@ export function useComposerSend(options: UseComposerSendOptions) {
 						pushToast("warning", "composer.recoverReleaseRequired");
 						return false;
 					}
-					if (await itemGone(messageId, runtimeId)) {
-						finish();
-						return true;
-					}
+					if (await settledAfterDiscard(messageId, runtimeId)) return true;
 					pushToast("warning", "composer.recoverReleaseRequired");
 					return false;
 				}
@@ -978,20 +1035,14 @@ export function useComposerSend(options: UseComposerSendOptions) {
 				return false;
 			}
 			// 其余拒绝可能是「其实已出队、回执丢了」：用权威快照核对，否则保留标记等用户重试
-			if (draftSecured && (await itemGone(messageId, snapshot.runtimeId))) {
-				finish();
-				return true;
-			}
+			if (draftSecured && (await settledAfterDiscard(messageId, snapshot.runtimeId))) return true;
 			pushToast("warning", "composer.retrieveIncomplete");
 			return false;
 		} catch {
 			// 传输异常（含 discard 已执行但响应丢失）：草稿与标记都保留，只有「本次已把载荷安全
 			// 落在草稿里」且「冻结/出队发生在同一 runtime」且权威快照确认原项不在时才算成功；
 			// 首次取回就异常（draftSecured=false）时 items 为空也不能算取回完成。
-			if (runtimeId && draftSecured && (await itemGone(messageId, runtimeId))) {
-				finish();
-				return true;
-			}
+			if (runtimeId && draftSecured && (await settledAfterDiscard(messageId, runtimeId))) return true;
 			pushToast("warning", "composer.controlActionFailed");
 			return false;
 		} finally {
