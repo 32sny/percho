@@ -133,10 +133,12 @@
 ## 17. Release正文修改必须核对远端读回
 
 - **现象**：v0.7.6发布后助手宣称“正式正文已更新”，实际只编辑了`.local`草稿；复核远端Release GET仍为工作流默认英文下载表。
-- **根因**：没有执行正确远端更新及读回；还曾误用会POST创建PR的`create-pr.py`作为Release不存在性检查（422拒绝，不能证明Release状态）。
-- **下次怎么做**：只读探测用GET Release/tag；更新正文使用已授权的PATCH Release，随后GET并与预期全文/哈希比较；确认下载表和Full Changelog完整。未取得写入响应和读回证据时只能称“草稿已更新”。
+- **复现与加重（v0.7.13，2026-12-13）**：本次不是草稿问题，而是**只看“Release workflow success”就报完成**。实际过程是 macOS 作业的 `upload-artifact` 因 GitHub `CreateArtifact` 服务超时失败→`publish` 被跳→重跑后 `publish` 用默认正文建了 Release 并传齐 15 个资产；正文替换步骤根本没执行。`workflow 绿 / 资产齐全` 与 `正文已替换` 是两件独立事实，用户最终是从网页上发现没有说明。
+- **根因**：没有执行正确远端更新及读回；还曾误用会POST创建PR的`create-pr.py`作为Release不存在性检查（422拒绝，不能证明Release状态）。发布报告把资产完成当成了全流程完成。
+- **下次怎么做**：只读探测用GET Release/tag；更新正文使用已授权的PATCH Release，随后GET并与预期全文/哈希比较；确认下载表和Full Changelog完整。未取得写入响应和读回证据时只能称“草稿已更新”。读回同时做**反向检查**：不得含默认模板行 `Ad-hoc signed (no Developer ID)`，必须以 `## What's Changed in vX.Y.Z` 开头且只有一个 H2。
+- **报告口径**：`Release workflow：success（run <id>）` 与 `正文读回：已替换/未替换` 分开两行写，前者不代替后者。声明门禁已入 [Release Notes 规范](release-notes.md) §五/§六。
 - **适用与读取时机**：发布正文、资产描述及任意外部应用写入后报告完成前。
-- **验证依据与边界**：2026-11-15远端Release `445852393` GET确认旧正文；本次补做正确更新并读回，以`.local/agent-work/release/v0.7.6/body-verification.json`为执行证据。正文更正不代表安装/升级已验证。
+- **验证依据与边界**：2026-11-15远端Release `445852393` GET确认旧正文；2026-12-13 v0.7.13 再次发生（重跑后默认正文），补写后读回 1568 字符、默认模板已消失。正文更正不代表安装/升级已验证。
 - **退出方式**：外部写入读回成为工具强制门禁后，本条保留案例与通用清单指针。
 
 ---
