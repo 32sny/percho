@@ -1,9 +1,4 @@
-import type {
-	SessionEvent,
-	SessionEventEnvelope,
-	SessionMeta,
-	TaskNotificationTarget,
-} from "@percho/shared";
+import type { SessionEvent, SessionEventEnvelope, SessionMeta, TaskNotificationTarget } from "@percho/shared";
 import { describe, expect, it } from "vitest";
 import { TaskNotificationObserver } from "./task-notification-observer";
 
