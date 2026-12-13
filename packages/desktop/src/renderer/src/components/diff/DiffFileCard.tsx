@@ -153,31 +153,39 @@ function WorktreeCardBody({
 	return <div className="diff-side-empty">{loading ? t("diff.loading") : null}</div>;
 }
 
+/** 工作区视图下卡片的按需加载描述（按轮视图没有它：patch 已在 sections 里） */
+export interface WorktreeCardSource {
+	/** 首次展开时才拉本文件 patch（一次 git 调用） */
+	loadPatch: () => Promise<WorktreeFilePatch>;
+	/** 刷新代次：变化时已展开的卡重取，避免刷新后还显示上一版差异 */
+	version: number;
+	/** 展开前行数是否已知（未跟踪文件要等 patch 回来才算得出） */
+	statsKnown: boolean;
+}
+
 /**
  * 文件卡片（手风琴）：头部 = mono path + 增删统计 + chevron；体 = sections 逐个渲染
  * （同轮同文件多次 edit 为多段，段间细分割线）。
  * <details> 非受控（drawer-details 抽屉动画）；内容体每次展开重挂（key=openCount）让行 stagger 重播。
- * chip 跳转由 DiffSidebar 直接操作 DOM（open=true + scrollIntoView + jump-flash），不经 props。
+ * chip 跳转由 DiffSidebar 直接操作 DOM（open=true + 局部滚动 + jump-flash），不经 props。
  */
 export function DiffFileCard({
 	file,
 	defaultOpen,
 	cwd,
-	loadPatch,
-	statsKnown = true,
-	loadToken = 0,
+	worktree,
 }: {
 	file: TurnFileChange;
 	defaultOpen: boolean;
 	/** 会话工作目录（相对路径解析基准） */
 	cwd: string | null;
-	/** 工作区视图：patch 在首次展开时才拉（一次 git 调用），不在开面板时为每个文件起进程 */
-	loadPatch?: () => Promise<WorktreeFilePatch>;
-	/** 展开前统计是否已知（未跟踪文件要等 patch 回来才算得出行数） */
-	statsKnown?: boolean;
-	/** 刷新代次：变化时已展开的卡重取，避免刷新后还显示上一版差异 */
-	loadToken?: number;
+	/** 来自工作区视图时给这份描述；不给就是按轮视图 */
+	worktree?: WorktreeCardSource;
 }) {
+	// 下文用局部名保持可读；三个字段同属「工作区模式」，合成一个 prop 后语义才显式
+	const loadPatch = worktree?.loadPatch;
+	const loadToken = worktree?.version ?? 0;
+	const statsKnown = worktree?.statsKnown ?? true;
 	const ref = useRef<HTMLDetailsElement>(null);
 	const [openCount, setOpenCount] = useState(0);
 	const [worktreePatch, setWorktreePatch] = useState<WorktreeFilePatch | null>(null);

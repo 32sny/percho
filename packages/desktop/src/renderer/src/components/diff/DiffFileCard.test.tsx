@@ -29,8 +29,7 @@ function render(loadPatch: () => Promise<WorktreeFilePatch>, loadToken: number) 
 				file={file}
 				defaultOpen={false}
 				cwd={"C:/fixture"}
-				loadPatch={loadPatch}
-				loadToken={loadToken}
+				worktree={{ loadPatch, version: loadToken, statsKnown: true }}
 			/>,
 		);
 	});

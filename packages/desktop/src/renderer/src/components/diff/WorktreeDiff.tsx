@@ -90,9 +90,11 @@ export function WorktreeDiff({
 								cwd={cwd}
 								/* 默认只展开全列表的第一张卡，其余收起 */
 								defaultOpen={groupIndex === 0 && index === 0}
-								statsKnown={row.added !== null}
-								loadToken={version}
-								loadPatch={() => loadFilePatch(cwd, row.path)}
+								worktree={{
+									loadPatch: () => loadFilePatch(cwd, row.path),
+									version,
+									statsKnown: row.added !== null,
+								}}
 							/>
 						);
 					})}
