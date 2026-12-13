@@ -1564,7 +1564,7 @@ code {
 }
 /* 产物面板最大化：宽一点但必须给聊天列留下能看的宽度 */
 .rp-panel.is-expanded {
-	width: min(60vw, 1200px);
+	width: max(360px, min(60vw, 1200px, calc(100vw - 720px)));
 }
 /* 拖拽把手：透明无色，只是加宽命中区 */
 .rp-resize-handle {

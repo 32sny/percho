@@ -478,8 +478,13 @@ export function Composer({ centered = false }: { centered?: boolean }) {
 		});
 	};
 
+	// pr 额外 4px：消息区是经典滚动条 + scrollbar-gutter:stable（.chat-scrollbar 宽 4px），
+	// 输入框不补这 4px 时右边界总比正文短一截，窄窗口里就是「错位」感。
 	return (
-		<div ref={boxRef} className={centered ? "w-full max-w-[760px]" : "shrink-0 px-6 pb-3"}>
+		<div
+			ref={boxRef}
+			className={centered ? "w-full max-w-[760px]" : "shrink-0 pl-6 pr-[calc(1.5rem+4px)] pb-3"}
+		>
 			{/* relative：保留为输入框菜单与图片预览的定位锚 */}
 			<div className="relative mx-auto max-w-[760px]">
 				{error && <SendErrorBar error={error} onRetry={() => void sendWhenReady()} />}
