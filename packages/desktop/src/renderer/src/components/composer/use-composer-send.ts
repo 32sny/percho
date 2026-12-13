@@ -1,6 +1,7 @@
 import {
 	appendComposerDocument,
 	type ComposerDocument,
+	type ControlErrorCode,
 	type ControlResult,
 	type ControlSnapshot,
 	composerDocumentFromText,
@@ -13,7 +14,7 @@ import {
 } from "@percho/shared";
 import { useEffect, useRef, useState } from "react";
 import { getPi } from "../../api";
-import { useT } from "../../i18n";
+import { type MessageKey, useT } from "../../i18n";
 import {
 	COMPOSER_FOCUS_EVENT,
 	EMPTY_DRAFT,
@@ -117,6 +118,16 @@ async function refreshControl(api: NonNullable<ReturnType<typeof controlApi>>, s
 	}
 }
 
+/**
+ * 队列项操作被拒时的「具体原因」文案。表里没有的码一律走核对流程，不再笼统报失败。
+ * 与发送路径（底下的 submitMessage 分诊）保持同一套说法，用户看到的措辞不会因入口不同而矛盾。
+ */
+const NAMED_FAILURES = new Map<ControlErrorCode, MessageKey>([
+	["busy", "composer.controlBusy"],
+	["queue_full", "composer.queueFull"],
+	["read_only", "composer.modeDisabledReadOnly"],
+]);
+
 /** 只清指向本实体的出队保护标记，不碰用户内容（取消排队 / 确认已失效共用） */
 function clearRecoveryMark(sessionId: string, messageId: string) {
 	useDraftStore
@@ -127,13 +138,15 @@ function clearRecoveryMark(sessionId: string, messageId: string) {
 }
 
 /**
- * 「后端说找不到这条待发项」后的权威核对（not_found / already_committed 共用）。
+ * 「后端没给这条待发项办成」后的权威核对（拒绝回执共用）。
  *
  * 同一个拒绝有两种完全不同的含义，不分清界面就没法自愈：
  * - gone：记录已被消费出队（例如已取消、回执丢了）→ 同步新快照，界面项自己消失；
  * - unavailable：整条控制通道都没了（runtime 被回收 / 会话已关闭）→ 界面上的项其实是陈旧快照，
  *   必须在本地清掉并明说失效，否则它会永久钉住，三个按钮点几次都是同一句「操作失败」；
  * - alive / stale / unknown：记录还在、版本对不上或通道抖动，保持原状交给上层提示，绝不误清。
+ *
+ * unavailable 时清空快照是安全的自愈：下次发送会重新拉权威快照，拿不到才真的发不出去。
  */
 async function reconcilePendingItem(
 	api: NonNullable<ReturnType<typeof controlApi>>,
@@ -800,16 +813,9 @@ export function useComposerSend(options: UseComposerSendOptions) {
 				return false;
 			}
 			// 具体原因分开说：压成一句「操作失败」会让用户分不清该等还是该换做法
-			if (code === "busy") {
-				pushToast("warning", "composer.controlBusy");
-				return false;
-			}
-			if (code === "queue_full") {
-				pushToast("warning", "composer.queueFull");
-				return false;
-			}
-			if (code === "read_only") {
-				pushToast("warning", "composer.modeDisabledReadOnly");
+			const named = NAMED_FAILURES.get(code);
+			if (named) {
+				pushToast("warning", named);
 				return false;
 			}
 			// 其余拒绝（含 not_found / already_committed）先不下结论：拒绝不等于操作失败。
@@ -865,11 +871,7 @@ export function useComposerSend(options: UseComposerSendOptions) {
 		let draftSecured = false;
 		/** 出队确认后的收尾：只清指向本实体的保护标记，绝不改用户内容 */
 		const finish = () => {
-			useDraftStore
-				.getState()
-				.updateDraft(draftKey, (draft) =>
-					draft.recovery?.messageId === messageId ? { ...draft, recovery: undefined } : draft,
-				);
+			clearRecoveryMark(draftKey, messageId);
 			// 仅在用户仍停留在这个会话时才抢焦点（切走后的取回不该把人拽回去）
 			if (useSessionsStore.getState().activeSessionId === activeSessionId && typeof window !== "undefined") {
 				window.dispatchEvent(new CustomEvent(COMPOSER_FOCUS_EVENT));
