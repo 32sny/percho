@@ -134,6 +134,32 @@ function readToolBase(
  *
  * @param now 时间戳兜底（工具调用没带时间时用），注入以保持可测
  */
+/** 把一次工具调用写入产物表：write 覆盖、edit 叠加，其它工具忽略 */
+function applyTool(
+	map: Map<string, ArtifactItem>,
+	rawTool: unknown,
+	msgTimestamp: number | undefined,
+	now: number,
+): void {
+	const base = readToolBase(rawTool, msgTimestamp, now);
+	if (!base) return;
+	const toolName = String((rawTool as TranscriptToolLike).name || "").toLowerCase();
+	const parsedArgs = parseArgsSafe((rawTool as TranscriptToolLike).args);
+	const existing = map.get(base.path);
+
+	if (toolName === "write") {
+		const content = typeof parsedArgs?.content === "string" ? parsedArgs.content : "";
+		map.set(base.path, toArtifact(base, base.fileType === "svg" ? wrapSvgIfBare(content) : content, "write"));
+		return;
+	}
+
+	if (toolName === "edit") {
+		const updated = applyEditsSafe(existing ? existing.content : "", parsedArgs?.edits);
+		// edit 没带 diff 时沿用 write 的，保证卡片仍能看到补丁
+		map.set(base.path, toArtifact({ ...base, diff: base.diff || existing?.diff }, updated, "edit"));
+	}
+}
+
 export function artifactsFromTranscript(
 	messages: readonly TranscriptMessageLike[] | null | undefined,
 	streamingTools?: readonly unknown[] | null,
@@ -141,38 +167,15 @@ export function artifactsFromTranscript(
 ): ArtifactItem[] {
 	const map = new Map<string, ArtifactItem>();
 
-	const processTool = (rawTool: unknown, msgTimestamp?: number) => {
-		const base = readToolBase(rawTool, msgTimestamp, now);
-		if (!base) return;
-		const toolName = String((rawTool as TranscriptToolLike).name || "").toLowerCase();
-		const parsedArgs = parseArgsSafe((rawTool as TranscriptToolLike).args);
-		const existing = map.get(base.path);
-
-		if (toolName === "write") {
-			const content = typeof parsedArgs?.content === "string" ? parsedArgs.content : "";
-			map.set(
-				base.path,
-				toArtifact(base, base.fileType === "svg" ? wrapSvgIfBare(content) : content, "write"),
-			);
-			return;
-		}
-
-		if (toolName === "edit") {
-			const updated = applyEditsSafe(existing ? existing.content : "", parsedArgs?.edits);
-			// edit 没带 diff 时沿用 write 的，保证卡片仍能看到补丁
-			map.set(base.path, toArtifact({ ...base, diff: base.diff || existing?.diff }, updated, "edit"));
-		}
-	};
-
 	for (const msg of messages ?? []) {
 		if (!Array.isArray(msg?.tools)) continue;
 		const timestamp = typeof msg.timestamp === "number" ? msg.timestamp : undefined;
-		for (const tool of msg.tools) processTool(tool, timestamp);
+		for (const tool of msg.tools) applyTool(map, tool, timestamp, now);
 	}
 
 	// 正在流式的实时工具：还没进历史消息，但用户已经想看见
 	if (Array.isArray(streamingTools)) {
-		for (const tool of streamingTools) processTool(tool);
+		for (const tool of streamingTools) applyTool(map, tool, undefined, now);
 	}
 
 	return Array.from(map.values()).sort((a, b) => b.timestamp - a.timestamp);
