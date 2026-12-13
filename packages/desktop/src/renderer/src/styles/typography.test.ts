@@ -25,27 +25,24 @@ const TOKEN_PX = Object.fromEntries(
 	FONT_SIZE_TOKENS.map((px) => [`text-ui-${String(px).replace(".", "")}`, px]),
 );
 
-// Only the returned standalone Markdown document is outside the host typography system.
-// Parse its exact AST range rather than ignoring Viewport.tsx (which also contains host UI).
+// Only the standalone preview document injected into the iframe (svg / html srcdoc) is outside
+// the host typography system. Locate it by AST shape而不是靠某个函数名——文档模板由谁生成会变，
+// 但「只能有一份、且必须可审计」这个约束不变。
 const markdownViewport = join(srcDir, "components", "artifacts", "Viewport.tsx");
 function hostFontSizeSource(file: string, text: string): string {
 	if (file !== markdownViewport) return text;
 	const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-	const render = source.statements.find(
-		(node): node is ts.FunctionDeclaration =>
-			ts.isFunctionDeclaration(node) && node.name?.text === "renderSimpleMarkdown",
-	);
-	const documents =
-		render?.body?.statements.filter(
-			(node): node is ts.ReturnStatement =>
-				ts.isReturnStatement(node) &&
-				!!node.expression &&
-				ts.isTemplateExpression(node.expression) &&
-				node.expression.head.text.startsWith("<!DOCTYPE html>"),
-		) ?? [];
-	expect(documents, "the audited iframe document must remain a single direct return").toHaveLength(1);
-	const template = documents[0]?.expression;
-	if (!template) throw new Error("Missing standalone Markdown document");
+	const documents: ts.TemplateExpression[] = [];
+	const visit = (node: ts.Node) => {
+		if (ts.isTemplateExpression(node) && node.head.text.startsWith("<!DOCTYPE html>")) {
+			documents.push(node);
+		}
+		node.forEachChild(visit);
+	};
+	visit(source);
+	expect(documents, "the audited iframe document must remain a single template").toHaveLength(1);
+	const template = documents[0];
+	if (!template) throw new Error("Missing standalone preview document");
 	return text.slice(0, template.getStart(source)) + text.slice(template.end);
 }
 

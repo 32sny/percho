@@ -1,3 +1,6 @@
+import MarkdownRender from "markstream-react";
+// 样式与聊天同一份（Vite 会去重）：不依赖聊天模块先被加载
+import "markstream-react/index.css";
 import { memo, useMemo } from "react";
 import { stripFrontmatter } from "./preview-markdown";
 import type { ArtifactItem } from "./useArtifacts";
@@ -10,107 +13,13 @@ export interface ViewportProps {
 	loading?: boolean;
 }
 
-function escapeHtml(text: string): string {
-	return text
-		.replace(/&/g, "&amp;")
-		.replace(/</g, "&lt;")
-		.replace(/>/g, "&gt;")
-		.replace(/"/g, "&quot;")
-		.replace(/'/g, "&#039;");
-}
-
-function renderSimpleMarkdown(md: string, isDark: boolean): string {
-	const lines = md.split("\n");
-	const html: string[] = [];
-	let inCodeBlock = false;
-	let codeBlockLang = "";
-	let codeBlockLines: string[] = [];
-
-	for (const line of lines) {
-		const trimmed = line.trim();
-
-		// Code block
-		if (trimmed.startsWith("```")) {
-			if (inCodeBlock) {
-				html.push(
-					`<pre class="art-md-pre"><code class="language-${codeBlockLang}">${escapeHtml(
-						codeBlockLines.join("\n"),
-					)}</code></pre>`,
-				);
-				inCodeBlock = false;
-				codeBlockLines = [];
-			} else {
-				inCodeBlock = true;
-				codeBlockLang = trimmed.slice(3).trim();
-			}
-			continue;
-		}
-
-		if (inCodeBlock) {
-			codeBlockLines.push(line);
-			continue;
-		}
-
-		// Headers
-		if (trimmed.startsWith("### ")) {
-			html.push(`<h3 class="art-md-h3">${escapeHtml(trimmed.slice(4))}</h3>`);
-			continue;
-		}
-		if (trimmed.startsWith("## ")) {
-			html.push(`<h2 class="art-md-h2">${escapeHtml(trimmed.slice(3))}</h2>`);
-			continue;
-		}
-		if (trimmed.startsWith("# ")) {
-			html.push(`<h1 class="art-md-h1">${escapeHtml(trimmed.slice(2))}</h1>`);
-			continue;
-		}
-
-		// Lists
-		if (trimmed.startsWith("- ") || trimmed.startsWith("* ")) {
-			html.push(`<li class="art-md-li">${escapeHtml(trimmed.slice(2))}</li>`);
-			continue;
-		}
-
-		// Blockquote
-		if (trimmed.startsWith("> ")) {
-			html.push(`<blockquote class="art-md-quote">${escapeHtml(trimmed.slice(2))}</blockquote>`);
-			continue;
-		}
-
-		// Paragraph
-		if (trimmed) {
-			html.push(`<p class="art-md-p">${escapeHtml(trimmed)}</p>`);
-		}
-	}
-
-	const bg = isDark ? "#0d1117" : "#ffffff";
-	const fg = isDark ? "#e6edf3" : "#1f2328";
-	const border = isDark ? "#30363d" : "#d0d7de";
-	const codeBg = isDark ? "#161b22" : "#f6f8fa";
-	const quoteBorder = isDark ? "#3b82f6" : "#0969da";
-	const quoteFg = isDark ? "#8b949e" : "#57606a";
-
-	return `<!DOCTYPE html><html><head><meta charset="UTF-8"><style>
-		body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: 24px; color: ${fg}; background: ${bg}; line-height: 1.6; }
-		.art-md-h1 { border-bottom: 1px solid ${border}; padding-bottom: 8px; margin-top: 24px; color: ${fg}; }
-		.art-md-h2 { border-bottom: 1px solid ${border}; padding-bottom: 6px; margin-top: 20px; color: ${fg}; }
-		.art-md-h3 { margin-top: 16px; color: ${fg}; }
-		.art-md-pre { background: ${codeBg}; border: 1px solid ${border}; border-radius: 6px; padding: 12px; overflow-x: auto; font-family: monospace; font-size: 13px; color: ${fg}; }
-		.art-md-quote { border-left: 4px solid ${quoteBorder}; margin: 12px 0; padding-left: 12px; color: ${quoteFg}; }
-		.art-md-p { margin: 8px 0; color: ${fg}; }
-		.art-md-li { margin: 4px 0; margin-left: 20px; color: ${fg}; }
-	</style></head><body>${html.join("\n")}</body></html>`;
-}
-
 export const Viewport = memo(function Viewport({ artifact, viewMode, zoom, loading = false }: ViewportProps) {
 	const isDark = typeof document !== "undefined" && document.documentElement.classList.contains("dark");
 
 	const srcDoc = useMemo(() => {
 		if (!artifact?.content) return "";
-		if (artifact.fileType === "markdown") {
-			// 项目文档都带 YAML frontmatter：预览里敲掉，不然开头会是一堆「类型/状态/创建」正文
-			return renderSimpleMarkdown(stripFrontmatter(artifact.content), isDark);
-		}
+		// markdown 不走 iframe：交给 markstream（与聊天同一渲染器），才有表格/行内代码/列表等真渲染
+		if (artifact.fileType === "markdown") return "";
 		if (artifact.fileType === "svg") {
 			const svgBg = isDark ? "#0d1117" : "#ffffff";
 			const svgFg = isDark ? "#e6edf3" : "#1f2328";
@@ -155,7 +64,21 @@ export const Viewport = memo(function Viewport({ artifact, viewMode, zoom, loadi
 							height: `${100 / zoomScale}%`,
 						}}
 					>
-						{srcDoc ? (
+						{artifact.fileType === "markdown" ? (
+							artifact.content ? (
+								<div className="art-md-scroll">
+									<MarkdownRender
+										content={stripFrontmatter(artifact.content)}
+										final
+										isDark={isDark}
+										/* 预览里的代码块用普通 pre：monaco 塞进缩放画布既重又容易错位 */
+										renderCodeBlocksAsPre
+									/>
+								</div>
+							) : (
+								<div className="art-preview-placeholder">{loading ? "载入中…" : "该文件没有可预览内容"}</div>
+							)
+						) : srcDoc ? (
 							<iframe
 								key={`${artifact.path}:${srcDoc.length}`}
 								title={`Preview: ${artifact.fileName}`}
