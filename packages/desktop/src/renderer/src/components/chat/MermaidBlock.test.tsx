@@ -70,9 +70,7 @@ describe("MermaidBlock 主题与放大属性透传", () => {
 		await act(async () => {
 			root.render(<MermaidBlock isDark={false} node={node(code)} />);
 		});
-		expect(container.querySelector(".md-mermaid")?.getAttribute("data-mermaid-authored-config")).toBe(
-			"true",
-		);
+		expect(container.querySelector(".md-mermaid")?.getAttribute("data-mermaid-authored-config")).toBe("true");
 		const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
 		const onOpenModal = stub.lastProps?.onOpenModal as (e: { svgElement: SVGElement }) => void;
 		onOpenModal({ svgElement: svg });

@@ -31,6 +31,7 @@ function claimThinkingOwner(sessionId: string): number {
 	thinkingOwners.set(sessionId, next);
 	return next;
 }
+
 import { createSessionLoader } from "./session-loading";
 import {
 	claimActivation,
@@ -235,7 +236,9 @@ async function optimisticSessionSetting(
 		const current = useSessionsStore.getState();
 		const meta = current.sessions.find((x) => x.sessionId === activeSessionId);
 		const syncGlobalThinking = Boolean(
-			actualThinking && current.activeSessionId === activeSessionId && actualThinking !== current.lastUsedThinkingLevel,
+			actualThinking &&
+				current.activeSessionId === activeSessionId &&
+				actualThinking !== current.lastUsedThinkingLevel,
 		);
 		const patchThinking = Boolean(actualThinking && meta && actualThinking !== meta.thinkingLevel);
 		if (applied?.clearModelFallback || patchThinking || syncGlobalThinking) {

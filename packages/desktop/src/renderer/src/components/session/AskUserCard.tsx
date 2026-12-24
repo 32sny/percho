@@ -175,7 +175,12 @@ export function AskUserCard({
 
 	return (
 		// biome-ignore lint/a11y/noStaticElementInteractions: 聚焦容器吃键盘（数字直选 / 方向键 / 翻页），Esc 冒泡给停靠槽
-		<div ref={rootRef} tabIndex={-1} onKeyDown={onKeyDown} className="flex max-h-[60vh] min-h-0 flex-col gap-2.5 outline-none">
+		<div
+			ref={rootRef}
+			tabIndex={-1}
+			onKeyDown={onKeyDown}
+			className="flex max-h-[60vh] min-h-0 flex-col gap-2.5 outline-none"
+		>
 			<div className="flex min-h-6 shrink-0 items-center gap-2">
 				<span className="flex-none text-ink-faint" aria-hidden="true">
 					<HelpIcon size={14} />

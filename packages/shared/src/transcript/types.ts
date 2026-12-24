@@ -3,7 +3,7 @@ import type { ComposerDocument } from "../composer-document";
 import type { UiError } from "../errors";
 import type { ControlSnapshot } from "../message-control";
 import type { ModelGenerationStats } from "../model-generation";
-import type { LegacyCompactionPause, HistoryImageRef, ImageInput } from "../session";
+import type { HistoryImageRef, ImageInput, LegacyCompactionPause } from "../session";
 import type { SkillInvocationDisplay } from "../skill-invocation";
 import type { SubagentRunStatus, SubagentRunSummary } from "../subagent";
 import type { TodoItem } from "../todo";

@@ -90,50 +90,6 @@ function retryHistory(manager: SessionManager) {
 	});
 }
 
-/** 末端是真实失败 assistant；前一条成功回复带 19k usage 让 pre-run 压缩越过 20k 阈值。 */
-function pausedHistory(manager: SessionManager) {
-	let timestamp = 1;
-	for (let index = 0; index < 6; index++) {
-		manager.appendMessage({
-			role: "user",
-			timestamp: timestamp++,
-			content: [{ type: "text", text: `paused history ${index} ${"y".repeat(4_000)}` }],
-		});
-		manager.appendMessage({
-			role: "assistant",
-			api: MODEL_20K.api,
-			provider: MODEL_20K.provider,
-			model: MODEL_20K.id,
-			timestamp: timestamp++,
-			stopReason: "stop",
-			content: [{ type: "text", text: `paused answer ${index}` }],
-			usage: usage(1_000),
-		});
-	}
-	// 最近一次成功回复携带 19k usage：真实宿主阈值估算越过 20k 模型阈值。
-	manager.appendMessage({
-		role: "assistant",
-		api: MODEL_20K.api,
-		provider: MODEL_20K.provider,
-		model: MODEL_20K.id,
-		timestamp: timestamp++,
-		stopReason: "stop",
-		content: [{ type: "text", text: "recent" }],
-		usage: usage(19_000),
-	});
-	manager.appendMessage({
-		role: "assistant",
-		api: MODEL_20K.api,
-		provider: MODEL_20K.provider,
-		model: MODEL_20K.id,
-		timestamp: timestamp++,
-		stopReason: "error",
-		errorMessage: "fetch failed",
-		content: [{ type: "text", text: "partial" }],
-		usage: usage(10),
-	});
-}
-
 async function retryFixture(
 	options: { compaction?: boolean; history?: (manager: SessionManager) => void } = {},
 ) {

@@ -54,7 +54,9 @@ it("PreviewTicker 的 Bash 工具行显示细分动作文案，并跟随中英�
 
 it("无法归类的 Bash 命令与非 Bash 工具保持通用工具名", async () => {
 	await act(async () => {
-		root.render(<PreviewTicker items={[{ kind: "tool", id: "t2", name: "bash", text: args("ls --help") }]} />);
+		root.render(
+			<PreviewTicker items={[{ kind: "tool", id: "t2", name: "bash", text: args("ls --help") }]} />,
+		);
 	});
 	expect(container.textContent).toContain("执行命令");
 });

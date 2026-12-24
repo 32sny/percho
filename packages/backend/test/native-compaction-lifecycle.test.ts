@@ -31,7 +31,6 @@ async function seed(app: Awaited<ReturnType<typeof workflow>>, id: string) {
 		await app.run(id, `HISTORY_SEED_${index} ${"old context ".repeat(80)}`);
 }
 
-
 test("a failed threshold summary reports the failure without freezing the accepted request", async () => {
 	const app = await workflow((context) => {
 		if (isSummary(context))

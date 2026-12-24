@@ -148,7 +148,8 @@ function gitActivity(rest: string[]): BashActivityKind | null | typeof SKIP_CLAS
 			i++;
 			continue;
 		}
-		if (GIT_UNCLASSIFIED_FLAGS.has(arg) || (subcommand === "push" && arg === "-n")) return SKIP_CLASSIFICATION;
+		if (GIT_UNCLASSIFIED_FLAGS.has(arg) || (subcommand === "push" && arg === "-n"))
+			return SKIP_CLASSIFICATION;
 		if (subcommand === "show" && arg.includes(":") && !arg.startsWith("-")) return "readFile";
 	}
 	return null;
@@ -199,7 +200,8 @@ function toolBinaryActivity(program: string, rest: string[]): BashActivityKind |
 		if (subcommand === "build") return "build";
 		return !subcommand || subcommand === "dev" || subcommand === "serve" ? "dev" : null;
 	}
-	if (program === "biome" || program === "ruff") return QUALITY_SUBCOMMANDS.has(subcommand) ? "quality" : null;
+	if (program === "biome" || program === "ruff")
+		return QUALITY_SUBCOMMANDS.has(subcommand) ? "quality" : null;
 	if (program === "tsc" && (rest.includes("--build") || rest.includes("-b"))) return "build";
 	return QUALITY_BINARIES.has(program) ? "quality" : null;
 }
