@@ -200,8 +200,6 @@ async function sdkAbortHarness(options: { hostLease?: boolean } = {}): Promise<S
 		fixture.session.setCompactionPolicy({
 			enabled: () => false,
 			evaluate: () => ({ trigger: false, thresholdTokens: 0 }),
-			onResult: () => null,
-			retry: { enabled: false, maxRetries: 0, baseDelayMs: 0 },
 		});
 	const streams: string[] = [];
 	const events: string[] = [];
