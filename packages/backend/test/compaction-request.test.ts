@@ -122,6 +122,8 @@ async function fixture(
 			compaction: {
 				enabled: options.native ?? true,
 				// A split must keep the newest input and prompt sections, then cut inside the older turn.
+				// The cut is path-length sensitive: the system entry's estimate includes the temp cwd,
+				// so 50 sits near a boundary that shifts with the checkout path length.
 				keepRecentTokens: options.split ? 1_000 : 50,
 				...options.compaction,
 			},
@@ -954,15 +956,14 @@ describe("request boundary compaction", () => {
 	});
 
 	it("allows native compaction after a completed response exceeds the window", async () => {
-		const f = await fixture({ usage: 100 });
+		// The system entry's estimate embeds the temp cwd, so the fixture default (50) can land
+		// between it and the previous turn when the checkout path is short, splitting the turn.
+		const f = await fixture({ usage: 100, compaction: { keepRecentTokens: 8 } });
 		f.setNormal(async () => answer("complete", 210_000));
 		await f.session.prompt("continue");
-		const diagnostics = `parts=${JSON.stringify(requestParts(f.requests))} events=${JSON.stringify(
-			f.events.filter((e) => /compaction|auto_retry/.test(e.type)).map((e) => e.type),
-		)}`;
 		expect(
 			f.requests.map((r) => r.summary),
-			diagnostics,
+			JSON.stringify(requestParts(f.requests)),
 		).toEqual([false, true]);
 		expectNoLegacyPause(f.events);
 	});
