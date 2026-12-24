@@ -1065,6 +1065,21 @@ code {
 .markdown-body .paragraph-node {
 	margin: 0.55rem 0;
 }
+/* 普通词间空格无需 pre-wrap；在数 MB 的纯文本上，它会显著增加 Chromium
+   序列化无障碍树的时间。 */
+.markdown-body[data-single-spaced-prose] .text-node {
+	white-space: normal;
+	text-rendering: optimizeSpeed;
+	font-kerning: none;
+	font-variant-ligatures: none;
+}
+/* 超长纯文本按句分组，保留组尾空格，以免整段复制时单词粘连。 */
+.markdown-body[data-single-spaced-prose] .text-node:not(:only-child) {
+	display: inline-block;
+	width: 100%;
+	vertical-align: top;
+	white-space: break-spaces;
+}
 .markdown-body ul,
 .markdown-body ol {
 	margin: 0.55rem 0;
@@ -2387,6 +2402,7 @@ code {
    同全站浮层语言：无边框 surface 面 + shadow-pop；`html body` 前缀保证压过库里的 :where() 规则
    ============================================================ */
 html body .markstream-react.mermaid-modal-overlay {
+	justify-content: safe center;
 	/* 遮罩跟全屏看图一致用纯黑（ImagePreview 的 bg-black/80 同语言）；不是主题色，不参与 token 切换 */
 	background: rgb(0 0 0 / 0.62);
 	backdrop-filter: blur(2px);
@@ -2442,10 +2458,38 @@ html body .markstream-react .mermaid-modal-body {
 	padding: 4px 0 8px;
 	background: transparent;
 }
-.mermaid-modal-content [data-mermaid-wrapper] {
+.mermaid-modal-content [data-mermaid-wrapper],
+.markdown-body .md-mermaid [data-mermaid-wrapper] {
 	position: static;
 	cursor: default;
-	pointer-events: none; /* 弹层只做看图，拖拽平移是僵尸交互（无缩放也无重置） */
+	pointer-events: none; /* 缩放/拖拽已关（showZoomControls:false），避免“把图拖出可视区”的僵尸交互 */
+}
+
+/* 经典流程图的默认节点和分组采用应用主题色；有前置配置的图保留原配色。 */
+:is(.md-mermaid:not([data-mermaid-authored-config]), .mermaid-modal-content)
+svg.flowchart:not([data-mermaid-authored-config]) {
+	.node[data-look="classic"] > .label-container {
+		/* biome-ignore lint/complexity/noImportantStyles: 覆盖生成的 SVG ID 规则，行内 classDef / style 仍优先 */
+		fill: var(--color-hover) !important;
+		/* biome-ignore lint/complexity/noImportantStyles: 同上 */
+		stroke: var(--color-ink-dim) !important;
+	}
+	.cluster[data-look="classic"] > rect {
+		/* biome-ignore lint/complexity/noImportantStyles: 覆盖生成的 SVG ID 规则 */
+		fill: var(--color-surface) !important;
+		/* biome-ignore lint/complexity/noImportantStyles: 同上 */
+		stroke: var(--color-border-strong) !important;
+	}
+}
+
+/* 只圆化原本没有圆角的矩形，不改 Mermaid 显式选用的节点形状。 */
+:is(.md-mermaid, .mermaid-modal-content)
+	svg.flowchart
+	.node[data-look="classic"]
+	> rect.label-container:not([rx], [ry]),
+:is(.md-mermaid, .mermaid-modal-content) svg.flowchart .cluster[data-look="classic"] > rect:not([rx], [ry]) {
+	rx: 8px;
+	ry: 8px;
 }
 
 /* ============================================================
@@ -2552,11 +2596,6 @@ body > div.markstream-react.ms-tooltip[role="tooltip"]:not(.tooltip-element) {
 	overflow: auto;
 	padding: 20px 16px;
 	background: transparent;
-}
-.markdown-body .md-mermaid [data-mermaid-wrapper] {
-	position: static;
-	cursor: default;
-	pointer-events: none; /* 缩放/拖拽已关（showZoomControls:false），避免"把图拖出可视区"的僵尸交互 */
 }
 /* 渲染中行：库的文案是硬编码英文，隐藏它、用组件传进来的 i18n 变量顶上 */
 .markdown-body .md-mermaid .mermaid-loading {

@@ -12,6 +12,40 @@ const EMPTY: Draft = { selected: [], custom: "" };
 const answered = (draft: Draft | undefined) =>
 	!!draft && (draft.selected.length > 0 || draft.custom.trim() !== "");
 
+function TruncatedText({
+	text,
+	className,
+}: {
+	text: string;
+	className: string;
+}) {
+	const [open, setOpen] = useState(false);
+	return (
+		<span className="relative min-w-0 max-w-full">
+			<span
+				className={className}
+				onMouseOver={(e) => {
+					const el = e.currentTarget;
+					if (el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight) {
+						setOpen(true);
+					}
+				}}
+				onMouseOut={() => setOpen(false)}
+			>
+				{text}
+			</span>
+			{open && (
+				<span
+					role="tooltip"
+					className="pointer-events-none absolute bottom-full left-0 z-30 mb-1.5 max-w-[320px] rounded-[7px] bg-white px-2.5 py-1.5 text-ui-11 leading-snug whitespace-normal text-ink shadow-pop dark:bg-black"
+				>
+					{text}
+				</span>
+			)}
+		</span>
+	);
+}
+
 function IconButton({
 	label,
 	disabled,
@@ -144,8 +178,8 @@ export function AskUserCard({
 
 	return (
 		// biome-ignore lint/a11y/noStaticElementInteractions: 聚焦容器吃键盘（数字直选 / 方向键 / 翻页），Esc 冒泡给停靠槽
-		<div ref={rootRef} tabIndex={-1} onKeyDown={onKeyDown} className="flex flex-col gap-2.5 outline-none">
-			<div className="flex min-h-6 items-center gap-2">
+		<div ref={rootRef} tabIndex={-1} onKeyDown={onKeyDown} className="flex max-h-[60vh] min-h-0 flex-col gap-2.5 outline-none">
+			<div className="flex min-h-6 shrink-0 items-center gap-2">
 				<span className="flex-none text-ink-faint" aria-hidden="true">
 					<HelpIcon size={14} />
 				</span>
@@ -166,7 +200,7 @@ export function AskUserCard({
 											: "text-ink-faint hover:bg-hover hover:text-ink-2"
 								}`}
 							>
-								<span className="truncate">{q.header}</span>
+								<TruncatedText text={q.header} className="block truncate" />
 								{i !== current && answered(drafts[i]) && (
 									<span className="flex-none text-ink-faint">
 										<CheckIcon size={9} />
@@ -176,7 +210,9 @@ export function AskUserCard({
 						))}
 					</div>
 				) : (
-					<span className="min-w-0 flex-1 truncate text-ui-13 text-ink-dim">{question.header}</span>
+					<span className="flex min-w-0 flex-1">
+						<TruncatedText text={question.header} className="block truncate text-ui-13 text-ink-dim" />
+					</span>
 				)}
 				{queueCount > 0 && (
 					<span className="shrink-0 text-ui-11 text-ink-faint">
@@ -206,7 +242,7 @@ export function AskUserCard({
 					<CloseIcon size={10} />
 				</IconButton>
 			</div>
-			<div className="flex items-baseline gap-2">
+			<div className="flex shrink-0 items-baseline gap-2">
 				<p className="min-w-0 flex-1 text-ui-14 font-medium leading-relaxed tracking-[-0.01em] break-words whitespace-pre-wrap text-ink">
 					{question.question}
 				</p>
@@ -214,7 +250,7 @@ export function AskUserCard({
 					<span className="shrink-0 text-ui-11 text-ink-faint">{t("interaction.askUser.multiSelect")}</span>
 				)}
 			</div>
-			<div className="-mx-2 flex flex-col gap-px">
+			<div className="-mx-2 flex min-h-0 flex-1 flex-col gap-px overflow-y-auto px-0">
 				{question.options.map((option, i) => {
 					const selected = draft.selected.includes(option.label);
 					return (
@@ -236,20 +272,22 @@ export function AskUserCard({
 								{i + 1}
 							</span>
 							<span className="min-w-0 flex-1">
-								<span
-									className={`block text-ui-13 leading-5 break-words ${selected ? "font-medium text-ink" : "text-ink-2"}`}
-								>
-									{option.label}
-								</span>
+								<TruncatedText
+									text={option.label}
+									className={`block truncate text-ui-13 leading-5 ${selected ? "font-medium text-ink" : "text-ink-2"}`}
+								/>
 								{option.description && (
-									<span className="block text-ui-12 leading-snug text-ink-faint">{option.description}</span>
+									<TruncatedText
+										text={option.description}
+										className="line-clamp-2 text-ui-12 leading-snug text-ink-faint"
+									/>
 								)}
 							</span>
 						</button>
 					);
 				})}
 			</div>
-			<div className="flex items-center gap-2 pt-0.5">
+			<div className="flex shrink-0 items-center gap-2 pt-0.5">
 				<span className={`flex-none ${draft.custom ? "text-ink-dim" : "text-ink-faint"}`}>
 					<PencilIcon size={14} />
 				</span>

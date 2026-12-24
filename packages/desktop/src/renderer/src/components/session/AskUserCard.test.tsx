@@ -115,6 +115,39 @@ it("焦点在按钮上时 Enter 不会替用户选中高亮项", async () => {
 	expect(api.respondExtensionDialog).not.toHaveBeenCalled();
 });
 
+function sized(el: Element, content: number, shown: number, axis: "Width" | "Height") {
+	Object.defineProperty(el, `scroll${axis}`, { configurable: true, value: content });
+	Object.defineProperty(el, `client${axis}`, { configurable: true, value: shown });
+}
+const hover = (el: Element) =>
+	act(async () => {
+		el.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+	});
+const tooltipText = () => document.querySelector('[role="tooltip"]')?.textContent ?? null;
+
+it("短标签与选项说明只有被省略时，悬停才显示全文，且卡片限高 60vh", async () => {
+	await ask([{ ...AUTH, header: "很长很长的认证方式短标签" }]);
+	expect(container.querySelector(".max-h-\\[60vh\\]")).not.toBeNull();
+	const header = [...container.querySelectorAll("span.truncate")].find((el) =>
+		el.textContent?.includes("很长"),
+	);
+	const description = [...container.querySelectorAll("span.line-clamp-2")][0];
+	if (!header || !description) throw new Error("missing clipped text");
+	sized(header, 120, 120, "Width");
+	sized(header, 20, 20, "Height");
+	await hover(header);
+	expect(tooltipText()).toBeNull();
+	sized(header, 300, 120, "Width");
+	await hover(header);
+	expect(tooltipText()).toBe("很长很长的认证方式短标签");
+	await act(async () => header.dispatchEvent(new MouseEvent("mouseout", { bubbles: true })));
+	expect(tooltipText()).toBeNull();
+	sized(description, 300, 300, "Width");
+	sized(description, 60, 40, "Height");
+	await hover(description);
+	expect(tooltipText()).toBe("接入现有账号体系");
+});
+
 it("× 与 Esc 关闭整张卡", async () => {
 	await ask([AUTH]);
 	await click("interaction.askUser.close");

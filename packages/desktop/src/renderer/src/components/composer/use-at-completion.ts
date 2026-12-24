@@ -119,12 +119,12 @@ export function useAtCompletion(options: UseAtCompletionOptions) {
 		if (!atOpen || !atToken) return false;
 		if (e.key === "ArrowDown") {
 			e.preventDefault();
-			setAtSelected((s) => s + 1);
+			if (atFiltered.length > 0) setAtSelected((s) => (s + 1) % atFiltered.length);
 			return true;
 		}
 		if (e.key === "ArrowUp") {
 			e.preventDefault();
-			setAtSelected((s) => s - 1);
+			if (atFiltered.length > 0) setAtSelected((s) => (s - 1 + atFiltered.length) % atFiltered.length);
 			return true;
 		}
 		if (e.key === "Escape") {

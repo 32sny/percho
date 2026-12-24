@@ -185,6 +185,7 @@ export function useSlashMenu(options: UseSlashMenuOptions) {
 	/** 斜杠菜单键盘导航；消费事件返回 true */
 	const handleKeyDown = (e: React.KeyboardEvent<HTMLElement>): boolean => {
 		if (!slashOpen) return false;
+		const slashItems = filterCommands(slashCommands, slashQuery, t);
 		if (e.key === "Tab") {
 			e.preventDefault();
 			handleSlashTabComplete();
@@ -192,12 +193,12 @@ export function useSlashMenu(options: UseSlashMenuOptions) {
 		}
 		if (e.key === "ArrowDown") {
 			e.preventDefault();
-			setSlashSelected((s) => s + 1);
+			if (slashItems.length > 0) setSlashSelected((s) => (s + 1) % slashItems.length);
 			return true;
 		}
 		if (e.key === "ArrowUp") {
 			e.preventDefault();
-			setSlashSelected((s) => s - 1);
+			if (slashItems.length > 0) setSlashSelected((s) => (s - 1 + slashItems.length) % slashItems.length);
 			return true;
 		}
 		if (e.key === "Escape") {

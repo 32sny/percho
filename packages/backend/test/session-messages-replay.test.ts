@@ -172,4 +172,36 @@ describe("压缩分割线回放（会话文件 → UI 历史）", () => {
 		const divider = readSessionMessagesFromContent(content).find((m) => m.role === "compaction");
 		expect(Number.isNaN(divider?.timestamp)).toBe(false);
 	});
+
+	it("拆分带工具的失败回复轮时，尾片保留 stopReason、errorOmitted 与 errorMessage", () => {
+		const user = { role: "user", content: "hi", timestamp: 1 };
+		const assistant = {
+			role: "assistant",
+			content: [
+				{ type: "text", text: "部分输出" },
+				{ type: "toolCall", id: "t1", name: "read", arguments: {} },
+			],
+			stopReason: "error",
+			errorMessage: "upstream rate limit",
+			sourceErrorOmitted: true,
+			timestamp: 2,
+		};
+		const toolResult = {
+			role: "toolResult",
+			toolCallId: "t1",
+			toolName: "read",
+			content: [{ type: "text", text: "ok" }],
+			isError: false,
+			timestamp: 3,
+		};
+		const restored = toSessionMessages([user, assistant, toolResult] as never[]);
+		const assistants = restored.filter((m) => m.role === "assistant");
+		expect(assistants).toHaveLength(2);
+		expect(assistants[0]).not.toHaveProperty("stopReason", "error");
+		expect(assistants[1]).toMatchObject({
+			stopReason: "error",
+			errorMessage: "upstream rate limit",
+			errorOmitted: true,
+		});
+	});
 });

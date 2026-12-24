@@ -14,6 +14,7 @@ import { pushToast } from "../../stores/toasts";
 import { useUiPreferencesStore } from "../../stores/ui-preferences";
 import { classifyMarkdownLink } from "./markdown-link";
 import { markdownParseOptions } from "./markdown-parse-options";
+import { plainParagraphNodes } from "./plain-paragraph";
 // 副作用 import：MermaidBlock 在模块加载时向 markstream 注册 mermaid 节点的自定义组件（见该文件末尾）
 import "./MermaidBlock";
 
@@ -120,11 +121,20 @@ export function Markdown({ text, streaming }: { text: string; streaming?: boolea
 			},
 		};
 	}, [codeFontSize]);
+	// 超长已定稿纯文本段落走预解析节点（避免 Chromium 序列化数万行盒），其余一律回退常规解析器
+	const { plainNodes, singleSpaced } = useMemo(() => {
+		const plainNodes = plainParagraphNodes(text, { streaming, smoothStreaming: smoothableRef.current });
+		return { plainNodes, singleSpaced: plainNodes !== undefined && !text.includes("  ") };
+	}, [text, streaming]);
 	return (
 		// 委托给库动态生成的 <a>；键盘 Enter 在锚点上会合成 click，无需给容器伪造交互角色。
 		// biome-ignore lint/a11y/noStaticElementInteractions: 容器只代理内部原生可交互锚点
 		// biome-ignore lint/a11y/useKeyWithClickEvents: 锚点的键盘 Enter 原生派发 click，同一路径处理
-		<div className="markdown-body text-ui-15 leading-[1.75] text-ink select-text" onClick={onLinkClick}>
+		<div
+			className="markdown-body text-ui-15 leading-[1.75] text-ink select-text"
+			data-single-spaced-prose={singleSpaced ? "" : undefined}
+			onClick={onLinkClick}
+		>
 			{/* key 里带 codeFontSize：monaco 的字号/行高**只在编辑器创建时**应用（库内没有 updateOptions
 			    调用，`monacoOptions` 换了也不会生效），所以换代码字号时必须让代码块重新挂载。
 			    代价：改档位会重建这一条消息的 markdown 子树（设置项，用户极少动；流式中改会重放当前
@@ -135,6 +145,7 @@ export function Markdown({ text, streaming }: { text: string; streaming?: boolea
 			<MarkdownRender
 				key={`code-font-${codeFontSize}`}
 				content={text}
+				nodes={plainNodes}
 				final={!streaming}
 				parseOptions={markdownParseOptions}
 				fade={false}

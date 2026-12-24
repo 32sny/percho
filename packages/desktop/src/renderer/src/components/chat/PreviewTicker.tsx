@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useT } from "../../i18n";
 import { type ActivityTickerSnapshot, createActivityTicker } from "./activity-ticker";
+import { classifyBashActivity } from "./bash-activity";
 import { StreamingMarquee } from "./StreamingMarquee";
 import { displayName } from "./tool-label";
 
@@ -20,13 +21,16 @@ function ThinkingPreviewRow({ text }: { text: string }) {
 	);
 }
 
-/** 工具名保持固定，参数原文作为流式正文横移；不沿用 ToolCallCard 的摘要逻辑。 */
+/** 工具名保持固定，参数原文作为流式正文横移；不沿用 ToolCallCard 的摘要逻辑。
+ * Bash 工具按命令细分动作（正在搜索代码 / 正在运行测试），无法归类时回退通用工具名。 */
 function ToolPreviewRow({ name, text }: { name: string; text: string }) {
 	const t = useT();
+	const bashKind = name === "bash" ? classifyBashActivity(text) : null;
+	const label = bashKind ? t(`tool.bashActivity.${bashKind}`) : displayName(name, t);
 	return (
 		<div className="flex min-w-0 items-center gap-2 py-0.5">
 			<span data-shimmer-name className="sweep-target shrink-0 font-mono text-ui-13 text-ink-working">
-				{displayName(name, t)}
+				{label}
 			</span>
 			{text && <StreamingMarquee text={text} />}
 		</div>
