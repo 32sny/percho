@@ -10,8 +10,8 @@ const log = createLogger("compaction-guard-config");
  *
  * - 缺 key / 非法值 → 逐字段回退默认值（默认值即产品行为）；
  * - 读失败（除 ENOENT）→ 记 warn 并按默认值继续（fail-soft，绝不影响会话）；
- * - 不做 TTL 缓存：请求边界和摘要输入钩子读取最新配置，不需要在保存/reload 后补内存覆盖。
- * - JSONC 容错解析（剥注释/尾随逗号）沿袭 `context-evaporation/config.ts`、`channel-watch/config.ts` 既有写法。
+ * - 不做 TTL 缓存：请求边界读取 enabled / thresholdPct；其余字段仅供旧离线纯函数使用。
+ * - JSONC 容错解析（剥注释/尾随逗号）沿袭 `channel-watch/config.ts` 既有写法。
  */
 
 /** 剥行/块注释与尾随逗号（JSONC 容错语义） */
@@ -82,5 +82,7 @@ export function readCompactionGuardConfig(agentDir: string): CompactionGuardConf
 		protectTurns: numIn(src.protectTurns, 0, Number.MAX_SAFE_INTEGER, DEFAULTS.protectTurns, true),
 		// 单条 toolResult 上限：≥1 整数
 		toolResultChars: numIn(src.toolResultChars, 1, Number.MAX_SAFE_INTEGER, DEFAULTS.toolResultChars, true),
+		// 冷却：≥0（0 = 不冷却）
+		cooldownMs: numIn(src.cooldownMs, 0, Number.MAX_SAFE_INTEGER, DEFAULTS.cooldownMs),
 	};
 }

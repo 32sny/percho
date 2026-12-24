@@ -1,4 +1,5 @@
 import type { SessionEvent } from "./session";
+import { readLegacyCompactionPause } from "./session";
 import { isLlmErrorRound } from "./transcript/llm-errors";
 
 /** 固定文案：系统通知只显示这两句话，绝不带会话标题或正文（对话内容可能含敏感信息） */
@@ -56,8 +57,9 @@ export function reduceTaskRun(
 		return {
 			state: { ...state, ended: !event.willRetry, ...(event.willRetry ? { result: undefined } : {}) },
 		};
-	// 压缩暂停：用户不发新消息就不解锁，这不是「跑完」，不能通知
-	if (event.type === "compaction_pause") return { state: { ...state, paused: !!event.pause } };
+	// 压缩暂停（仅旧事件）：用户不发新消息就不解锁，这不是「跑完」，不能通知
+	if (event.type === "compaction_pause")
+		return { state: { ...state, paused: readLegacyCompactionPause(event.pause) !== null } };
 	// 流保护触发：宁可报失败，也不要让用户以为任务跑完了
 	if (event.type === "stream_guard_tripped") return { state: { ...state, guardFailed: true } };
 	if (event.type === "agent_settled")

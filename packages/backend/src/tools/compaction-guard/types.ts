@@ -5,7 +5,8 @@
  * 离线重放脚本（scripts/replay-compaction-bound.mts）可 import 同一份决策/有界逻辑做同构验证。
  * 消息用**结构投影类型**（与 SDK `AgentMessage` 兼容，经 `unknown` 收窄），与蒸发核心同做法。
  *
- * 行为规则唯一权威：.local/agent-work/spec/compaction-bounded.md（D1–D8 + §6 A1–A9）。
+ * 产品只使用 enabled / thresholdPct 触发提前压缩；摘要预算、裁剪和冷却字段仅供旧纯函数离线回放。
+ * SDK 集成约束见 docs/sdk.md，不将离线算法重新接入产品摘要。
  */
 
 // ---------- 配置（内部调参面，不进设置页；spec D7） ----------
@@ -21,15 +22,18 @@ export interface CompactionGuardConfig {
 	protectTurns: number;
 	/** 降级后单条 tool result 文本上限（字符），默认 300 */
 	toolResultChars: number;
+	/** 冷却（ms，自上次主动触发起算），默认 30000 */
+	cooldownMs: number;
 }
 
-/** 默认值 = 产品行为（改默认值算行为变更，要过 review；spec D7） */
+/** 提前触发默认值与旧离线回放参数；后四项不改变产品摘要输入。 */
 export const DEFAULT_COMPACTION_GUARD_CONFIG: CompactionGuardConfig = {
 	enabled: true,
 	thresholdPct: 80,
 	hardCapRatio: 0.5,
 	protectTurns: 2,
 	toolResultChars: 300,
+	cooldownMs: 30_000,
 };
 
 // ---------- 可观测（trace_custom "compaction_guard" 行；spec D6） ----------
@@ -41,10 +45,22 @@ export type CompactionBoundMeasure = "cheap" | "exact";
 export type CompactionPercentBasis = "usage" | "estimate";
 
 /** 观测相位：触发判定 / 摘要输入有界化 / 压缩收尾与效果判定 / **被节流拦下（本可触发）** */
-export type CompactionGuardPhase = "bound" | "settled";
+export type CompactionGuardPhase = "trigger" | "bound" | "settled" | "skip";
 
-/** 压缩原因（SDK 字段直传） */
-export type CompactionGuardReason = "manual" | "threshold" | "overflow";
+/** 压缩原因（SDK 字段直传）+ 自研触发（threshold-pct） */
+export type CompactionGuardReason = "threshold-pct" | "manual" | "threshold" | "overflow";
+
+/**
+ * 触发判定不触发的原因（`guard.ts` 的 `TriggerSkipReason`）。
+ * 其中只有 **cooldown / backoff** 会在 `percent` 已过线时产生一条 `skip` 观测（其余只走 debug 日志，避免刷日志）。
+ */
+export type CompactionGuardSkipReason =
+	| "disabled"
+	| "no-usage"
+	| "no-window"
+	| "below-threshold"
+	| "cooldown"
+	| "backoff";
 
 export type CompactionGuardOutcome =
 	| "ok"
@@ -59,6 +75,8 @@ export type CompactionGuardOutcome =
 export interface CompactionGuardObservation {
 	phase: CompactionGuardPhase;
 	reason?: CompactionGuardReason;
+	/** skip 相位：被拦下的原因（本可触发才算） */
+	skipReason?: CompactionGuardSkipReason;
 	/** 触发/收尾相位：占窗口百分比（tokens 未知时省略） */
 	percent?: number;
 	/** 触发/收尾相位：percent 来自真实 usage 还是尾部估算（spec D6） */

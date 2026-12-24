@@ -98,7 +98,6 @@ vi.mock("./virtual-window", () => ({
 }));
 vi.mock("./SelectionToolbar", () => ({ SelectionToolbar: () => null }));
 vi.mock("./CenterOrb", () => ({ CenterOrb: () => null }));
-vi.mock("./CompactionPauseNote", () => ({ CompactionPauseNote: () => null }));
 vi.mock("./RetryNote", () => ({ RetryNote: () => null }));
 vi.mock("./MetaGroup", () => ({ MetaGroup: () => null }));
 vi.mock("./SubagentRunCard", () => ({ SubagentRunCard: () => null }));

@@ -698,11 +698,10 @@ export class PiBackend {
 				},
 			}),
 		);
-		// 摘要输入限制与观测。主动压缩在 wireSession 绑定的请求策略中，不在 settled 启动。
+		// 压缩收尾观测。摘要输入由 SDK 默认流程处理，主动压缩在 wireSession 绑定的请求策略中。
 		// 观测双通道：log（快速 grep）+ trace_custom `compaction_guard` 行（reducer 未知类型 no-op）
 		factories.push(
 			makeCompactionGuardExtension({
-				agentDir: getAgentDir(),
 				reporter: (sessionId, observation) => {
 					this.traces.recordCustom(sessionId, "compaction_guard", observation);
 				},

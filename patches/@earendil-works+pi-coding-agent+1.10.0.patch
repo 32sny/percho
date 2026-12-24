@@ -1,5 +1,5 @@
 diff --git a/node_modules/@earendil-works/pi-coding-agent/dist/core/agent-session.d.ts b/node_modules/@earendil-works/pi-coding-agent/dist/core/agent-session.d.ts
-index 3aac910..71b63ce 100644
+index 3aac910..e8e6979 100644
 --- a/node_modules/@earendil-works/pi-coding-agent/dist/core/agent-session.d.ts
 +++ b/node_modules/@earendil-works/pi-coding-agent/dist/core/agent-session.d.ts
 @@ -13,12 +13,13 @@
@@ -17,17 +17,7 @@ index 3aac910..71b63ce 100644
  import type { ModelRuntime } from "./model-runtime.ts";
  import { type PromptTemplate } from "./prompt-templates.ts";
  import type { ResourceLoader } from "./resource-loader.ts";
-@@ -104,6 +105,9 @@ export type AgentSessionEvent = WithParentToolCallId<Exclude<AgentEvent, {
-     reason: "manual" | "threshold" | "overflow";
- } | {
-     type: "summarization_retry_finished";
-+} | {
-+    type: "compaction_pause";
-+    pause: CompactionPause | null;
- } | {
-     type: "bash_execution_update";
-     id?: string;
-@@ -187,6 +191,20 @@ export interface PromptOptions {
+@@ -187,6 +188,10 @@ export interface PromptOptions {
      source?: InputSource;
      /** Internal hook used by RPC mode to observe how an accepted prompt was dispatched. Not called if the prompt is rejected. */
      preflightResult?: (disposition: PromptDisposition) => void;
@@ -35,37 +25,17 @@ index 3aac910..71b63ce 100644
 +    assertHostAdmission?: () => void;
 +    /** Percho: identity of the admitted input. Cancellation is inert after dispatch. */
 +    onPendingInput?: (input: { message: UserMessage; cancel(): void }) => void;
-+    /** Percho: controller message identity for start-of-turn matching. */
-+    controlMessageId?: string;
-+    /** Percho: composer draft attached for recovery snapshots. */
-+    draft?: {
-+        text: string;
-+        attachments: string[];
-+        quotes: string[];
-+        slashCommand: string | null;
-+        imageNames?: string[];
-+    };
  }
  /** Options for model/thinking mutations. */
  export interface ModelMutationOptions {
-@@ -231,7 +249,38 @@ export interface TreeNavigationTarget {
+@@ -231,7 +236,27 @@ export interface TreeNavigationTarget {
   * moves the leaf to its parent and returns its text for the editor; any other entry becomes the leaf.
   */
  export declare function resolveTreeNavigationTarget(entry: SessionEntry): TreeNavigationTarget;
-+export interface CompactionPause {
-+    reason: "failed" | "still-over-threshold" | "nothing-to-compact" | "context-changed";
-+    errorMessage?: string;
-+    tokens?: number;
-+    contextWindow?: number;
-+    thresholdTokens?: number;
-+}
 +export interface CompactionRequestPolicy {
 +    enabled(): boolean;
 +    evaluate(input: { tokens: number; contextWindow: number; settings: { enabled: boolean; reserveTokens: number; keepRecentTokens: number } }): { trigger: boolean; thresholdTokens: number };
 +    normalizeMessage?(message: AgentMessage): AgentMessage;
-+    describeError?(error: unknown): string;
-+    onResult(result: Omit<CompactionPause, "reason"> & { status: CompactionPause["reason"] | "success" | "cancelled" }): CompactionPause | null;
-+    retry: { enabled: boolean; maxRetries: number; baseDelayMs: number; maxAgentDelayMs?: number };
 +}
 +export interface SessionIdleLease {
 +    appendCustomEntry<T = unknown>(customType: string, data?: T): string;
@@ -75,7 +45,6 @@ index 3aac910..71b63ce 100644
 +    /** cancelCacheWarming is reserved for an imminent real task; maintenance keeps the default. */
 +    tryAcquireIdleLease(options?: { cancelCacheWarming?: boolean }): SessionIdleLease | undefined;
 +    setCompactionPolicy(policy: CompactionRequestPolicy | undefined): void;
-+    get compactionPause(): CompactionPause | null;
 +    enableMessageControl(): MessageControlHandle;
 +    enqueuePreparedFollowUp(message: UserMessage, callbacks: {
 +        prepare(signal?: AbortSignal): Promise<void>;
@@ -87,7 +56,7 @@ index 3aac910..71b63ce 100644
      readonly agent: Agent;
      readonly sessionManager: SessionManager;
      readonly settingsManager: SettingsManager;
-@@ -592,6 +641,10 @@ export declare class AgentSession {
+@@ -592,6 +617,10 @@ export declare class AgentSession {
       * @throws Error if no model selected or no API key available (when not streaming)
       */
      prompt(text: string, options?: PromptOptions): Promise<void>;
@@ -98,7 +67,7 @@ index 3aac910..71b63ce 100644
      /**
       * Run input hooks and expand skills and templates.
       * Returns the expanded prompt, or undefined when an input handler handled it.
-@@ -712,7 +765,7 @@ export declare class AgentSession {
+@@ -712,7 +741,7 @@ export declare class AgentSession {
       * Persists to global defaults only when options.persist is true.
       * @throws Error if no auth is configured for the model
       */
@@ -107,7 +76,7 @@ index 3aac910..71b63ce 100644
      private _addPersistedDefaultToNonEmptyScope;
      /**
       * Cycle to next/previous model.
-@@ -974,6 +1027,8 @@ export declare class AgentSession {
+@@ -974,6 +1003,8 @@ export declare class AgentSession {
       */
      getLastAssistantText(): string | undefined;
      createReplacedSessionContext(): ReplacedSessionContext;
@@ -117,7 +86,7 @@ index 3aac910..71b63ce 100644
       * Check if extensions have handlers for a specific event type.
       */
 diff --git a/node_modules/@earendil-works/pi-coding-agent/dist/core/agent-session.js b/node_modules/@earendil-works/pi-coding-agent/dist/core/agent-session.js
-index 38d0081..42f704c 100644
+index 38d0081..18741f8 100644
 --- a/node_modules/@earendil-works/pi-coding-agent/dist/core/agent-session.js
 +++ b/node_modules/@earendil-works/pi-coding-agent/dist/core/agent-session.js
 @@ -31,6 +31,7 @@ import { exportSessionToHtml } from "./export-html/index.js";
@@ -149,21 +118,15 @@ index 38d0081..42f704c 100644
      _agentRunAbortRequested = false;
      _idleWaitPromise;
      _resolveIdleWait;
-@@ -216,6 +223,13 @@ export class AgentSession {
+@@ -216,6 +223,7 @@ export class AgentSession {
      _baseSystemPromptOptions;
      /** Prompt options after before_agent_start mutations for the active run. */
      _runSystemPromptOptions;
 +    _messageControl;
-+    _hostPause = null;
-+    _hostGeneration = 0;
-+    _hostRequestPending;
-+    _hostCompactedForRequest = false;
-+    _promptHostResume;
-+    _hostDispatchSnapshot;
      constructor(config) {
          this.agent = config.agent;
          this.sessionManager = config.sessionManager;
-@@ -257,6 +271,417 @@ export class AgentSession {
+@@ -257,6 +265,336 @@ export class AgentSession {
          if (this._usesDefaultTools)
              this._restoreToolsFromTranscript(this._defaultToolModifiers);
      }
@@ -202,8 +165,7 @@ index 38d0081..42f704c 100644
 +            || this._isBeforeSettle || this._isEmittingAgentSettled || this._pendingNextTurnMessages.length
 +            || this._pendingCustomMessages.length || this._pendingBashMessages.length || this._deferredSettledActions.length
 +            || this.agent.hasQueuedMessages() || this._bashAbortControllers.size || this._retryAbortController
-+            || this._branchSummaryAbortController || this._hostPause || this._hostAwaitingUser
-+            || this._messageControl?.blocksIdleLease) return undefined;
++            || this._branchSummaryAbortController || this._hostAwaitingUser || this._messageControl?.blocksIdleLease) return undefined;
 +        // An imminent real task may cancel warming, but must still wait for an in-flight refresh to settle.
 +        if (options?.cancelCacheWarming) this._cacheWarmer?.cancel();
 +        if (this._cacheWarmer?.hasPendingWork) return undefined;
@@ -328,14 +290,11 @@ index 38d0081..42f704c 100644
 +    /** Percho: optional host policy; the SDK remains the sole queue/lifecycle owner. */
 +    _idleBody_setCompactionPolicy(policy) {
 +        this._hostPolicy = policy;
-+        this._hostGeneration = (this._hostGeneration ?? 0) + 1;
 +        this._hostRequestRoute = undefined;
-+        this._hostDispatchSnapshot = undefined;
 +        this.agent.preparePendingRequest = policy ? (request, signal) => this._prepareHostPending(request, signal) : undefined;
 +        this.agent.onPendingCommitted = policy ? (messages, failure) => {
 +            for (const message of messages) this._revocableInputs.delete(message);
 +            if (messages.some((m) => m.role === "user")) this._overflowRecoveryAttempted = false;
-+            this._hostRequestPending = [];
 +            if (failure) {
 +                const deferred = messages.filter((message) => this._preparedFollowUps.has(message));
 +                this._omitHostPending(deferred);
@@ -357,62 +316,8 @@ index 38d0081..42f704c 100644
 +            this._messageControl = new MessageControl(this);
 +        return this._messageControl.handle();
 +    }
-+    get compactionPause() { return this._hostPause ?? null; }
 +    _hostEnabled() {
 +        return !!this._hostPolicy?.enabled() && this.settingsManager.getCompactionEnabled();
-+    }
-+    _hostProtectedRecentTokens() {
-+        const pending = this._hostRequestPending ?? [];
-+        const ids = new Set(pending.flatMap((raw) => {
-+            const published = this.agent.getPublishedPendingMessage(raw);
-+            const id = published && this._entryIdsByMessage.get(published);
-+            return id ? [id] : [];
-+        }));
-+        const branch = this.sessionManager.getBranch();
-+        const first = branch.findIndex((entry) => ids.has(entry.id));
-+        if (first < 0) return 0;
-+        return 1 + branch.slice(first).reduce((sum, entry) =>
-+            sum + (entry.type === "message" ? estimateTokens(entry.message) : 0), 0);
-+    }
-+    _setHostPause(pause) {
-+        this._hostPause = pause;
-+        this._emit({ type: "compaction_pause", pause });
-+    }
-+    _beginPromptHostResume() {
-+        const grant = {};
-+        this._promptHostResume = grant;
-+        this._hostResumeBatch = true;
-+        return grant;
-+    }
-+    _consumePromptHostResume() {
-+        this._promptHostResume = undefined;
-+    }
-+    _releasePromptHostResume(grant) {
-+        if (!grant || this._promptHostResume !== grant) return;
-+        this._promptHostResume = undefined;
-+        this._hostResumeBatch = false;
-+    }
-+    _notifyHostResult(result) {
-+        if (!this._hostEnabled()) return;
-+        const pause = this._hostPolicy?.onResult?.(result) ?? null;
-+        if (pause || this._hostPause) this._setHostPause(pause);
-+        if (pause) this._hostResumeBatch = false;
-+    }
-+    _hostSnapshot() {
-+        return { leaf: this.sessionManager.getLeafId(), model: this.model, generation: this._hostGeneration };
-+    }
-+    _hostSnapshotIsCurrent(snapshot, signal) {
-+        if (!snapshot) return true;
-+        if (this._hostDisposed || signal?.aborted || this._agentRunAbortRequested ||
-+            snapshot.leaf !== this.sessionManager.getLeafId() ||
-+            snapshot.model !== this.model ||
-+            snapshot.generation !== this._hostGeneration) {
-+            if (!this._hostDisposed && !signal?.aborted && !this._agentRunAbortRequested && !this._hostPause) {
-+                this._notifyHostResult({ status: "context-changed" });
-+            }
-+            return false;
-+        }
-+        return true;
 +    }
 +    _omitHostPending(messages) {
 +        if (messages.length === 0) return;
@@ -442,10 +347,6 @@ index 38d0081..42f704c 100644
 +        }
 +        if (this._agentRunAbortRequested || this.agent.signal?.aborted || this._hostDisposed || cancelled.length)
 +            return false;
-+        if (this._hostPause) return false;
-+        if (this._hostEnabled() && this._hostDispatchSnapshot && !this._hostSnapshotIsCurrent(this._hostDispatchSnapshot)) {
-+            return false;
-+        }
 +        return this._needsPreparedFollowUpRefresh(messages) ? "retry" : true;
 +    }
 +    _reconcileHostPending(raw) {
@@ -463,22 +364,17 @@ index 38d0081..42f704c 100644
 +        return this._hostRequestRoute;
 +    }
 +    _prepareCompaction(pathEntries, settings) {
-+        const host = this._hostEnabled();
-+        const effectiveSettings = host
-+            ? { ...settings, keepRecentTokens: Math.max(settings.keepRecentTokens, this._hostProtectedRecentTokens()) }
-+            : settings;
-+        if (!this._hostPolicy || (!this.agent.hasQueuedMessages() && !(this._hostRequestPending?.length)))
-+            return prepareCompaction(pathEntries, effectiveSettings);
++        if (!this._hostPolicy || !this.agent.hasQueuedMessages())
++            return prepareCompaction(pathEntries, settings);
 +        const awaitingDispatch = new Set();
-+        const candidates = [...this.agent.getQueuedMessages("followUp"), ...(this._hostRequestPending ?? [])];
-+        for (const message of candidates) {
-+            if (!this._preparedFollowUps.has(message) && !(this._hostRequestPending?.includes(message))) continue;
++        for (const message of this.agent.getQueuedMessages("followUp")) {
++            if (!this._preparedFollowUps.has(message)) continue;
 +            const published = this.agent.getPublishedPendingMessage(message);
 +            const entryId = published && this._entryIdsByMessage.get(published);
 +            if (entryId) awaitingDispatch.add(entryId);
 +        }
 +        const keepFrom = pathEntries.find((entry) => awaitingDispatch.has(entry.id));
-+        return prepareCompaction(pathEntries, effectiveSettings, keepFrom?.id);
++        return prepareCompaction(pathEntries, settings, keepFrom?.id);
 +    }
 +    async _prepareHostPending(request, signal) {
 +        const queued = this.agent.getQueuedMessages();
@@ -491,23 +387,9 @@ index 38d0081..42f704c 100644
 +        // The SDK's prompt/tool declarations must precede the input they govern.
 +        // Acceptance order is for inputs, not for the system patch assembled after before_agent_start.
 +        const candidates = [...ordered.filter((m) => m.role === "system"), ...ordered.filter((m) => m.role !== "system")];
-+        this._hostRequestPending = candidates;
-+        if (this._hostDisposed || ((this._hostPause || this._hostAwaitingUser) && !this._hostResumeBatch))
++        if (this._hostDisposed || (this._hostAwaitingUser && !this._hostResumeBatch))
 +            return { action: "end", pendingMessages: candidates };
-+        if (this._hostResumeBatch) {
-+            this._consumePromptHostResume();
-+            this._hostAwaitingUser = false;
-+        }
-+        if (this._hostPause && this._hostResumeBatch) this._setHostPause(null);
-+        let projection = this.sessionManager.buildSessionProjection();
-+        if (this._hostEnabled() && !this._compactionCheckedBeforeRequest && !this._hostCompactedForRequest
-+            && this.model && !isVirtualModel(this.model) && this._exceedsCompactionThreshold(this.model, projection)) {
-+            await this._runAutoCompaction("threshold", false, this.model);
-+            if (this._hostPause || this._hostDisposed || signal?.aborted || this._agentRunAbortRequested) {
-+                return { action: "end", pendingMessages: candidates };
-+            }
-+            projection = this.sessionManager.buildSessionProjection();
-+        }
++        if (this._hostResumeBatch) this._hostAwaitingUser = false;
 +        this._hostResumeBatch = false;
 +        this._reconcileHostPending(candidates);
 +        const hadPreparedFollowUp = candidates.some((message) => this._preparedFollowUps.has(message));
@@ -566,7 +448,7 @@ index 38d0081..42f704c 100644
 +                    return { action: "retry", pendingMessages: raw };
 +            }
 +        }
-+        this._hostDispatchSnapshot = this._hostSnapshot();
++        const projection = this.sessionManager.buildSessionProjection();
 +        return {
 +            pendingMessages: raw,
 +            messages: raw.map((message) => this.agent.getPublishedPendingMessage(message)
@@ -581,7 +463,7 @@ index 38d0081..42f704c 100644
      get modelRuntime() {
          return this._modelRuntime;
      }
-@@ -456,7 +881,7 @@ export class AgentSession {
+@@ -456,7 +794,7 @@ export class AgentSession {
       * Run a call that the tool call `parentToolCallId` made through `ctx.executeTool()`. It goes
       * through the agent's tool pipeline with the session's hooks, against the callable tools.
       */
@@ -590,7 +472,7 @@ index 38d0081..42f704c 100644
          this._nestedToolCalls ??= new NestedToolCallRunner({
              getTools: () => this._getCallableTools(),
              isSequential: () => this.agent.toolExecution === "sequential",
-@@ -490,7 +915,11 @@ export class AgentSession {
+@@ -490,7 +828,11 @@ export class AgentSession {
      _exceedsCompactionThreshold(model, projection) {
          if (model.contextWindow <= 0)
              return false;
@@ -603,98 +485,43 @@ index 38d0081..42f704c 100644
      }
      async _compactBeforeNextAssistantResponse(context) {
          const projection = this.sessionManager.buildSessionProjection();
-@@ -523,11 +952,66 @@ export class AgentSession {
-                 }, signal);
-                 return { previous, context: previous?.context ?? canonicalContext, projection };
-             };
-+            if (this._hostEnabled() && this._hostDispatchSnapshot && (
-+                this._hostDisposed || signal?.aborted || this._agentRunAbortRequested ||
-+                this._hostDispatchSnapshot.model !== this.model ||
-+                this._hostDispatchSnapshot.generation !== this._hostGeneration
-+            )) {
-+                if (!this._hostDisposed && !signal?.aborted && !this._agentRunAbortRequested && !this._hostPause) {
-+                    this._notifyHostResult({ status: "context-changed" });
-+                }
-+                return { action: "end" };
-+            }
-+            let baseline = this._hostEnabled() ? this._hostSnapshot() : undefined;
+@@ -526,8 +868,19 @@ export class AgentSession {
              let { previous, context, projection } = await prepare();
-+            if (this._hostEnabled() && baseline && !this._hostSnapshotIsCurrent(baseline, signal)) {
-+                return { action: "end" };
-+            }
              const model = previous?.model ?? this.agent.state.model;
              const thinkingLevel = previous?.thinkingLevel ?? this.agent.state.thinkingLevel;
 -            if (!isVirtualModel(model))
--                return { ...previous, context, model, thinkingLevel };
 +            this._hostRequestRoute = undefined;
 +            const compactionChecked = this._compactionCheckedBeforeRequest;
 +            this._compactionCheckedBeforeRequest = false;
-+            const finishWithHostCheck = async (targetModel, targetThinkingLevel) => {
-+                if (!isVirtualModel(targetModel) && this._hostEnabled() && !compactionChecked && !this._hostCompactedForRequest && this._exceedsCompactionThreshold(targetModel, projection)) {
-+                    await this._runAutoCompaction("threshold", false, targetModel);
-+                    ({ previous, context, projection } = await prepare());
-+                    baseline = this._hostSnapshot();
-+                }
-+                else if (isVirtualModel(model) && !compactionChecked && !this._hostCompactedForRequest && this._exceedsCompactionThreshold(targetModel, projection)) {
-+                    await this._runAutoCompaction("threshold", false, targetModel);
-+                    ({ previous, context, projection } = await prepare());
-+                    baseline = this._hostSnapshot();
-+                }
-+                if (this._hostEnabled()) {
-+                    if (this._hostPause || this._hostDisposed || signal?.aborted || this._agentRunAbortRequested) {
-+                        return { action: "end" };
-+                    }
-+                    if (!this._hostSnapshotIsCurrent(baseline, signal)) {
-+                        return { action: "end" };
-+                    }
-+                    if ((compactionChecked || this._hostCompactedForRequest) && targetModel && targetModel.contextWindow > 0) {
-+                        const tokens = estimateProjectedContextTokens(projection, this.sessionManager.getBranch(), targetModel).tokens;
-+                        const settings = this.settingsManager.getCompactionSettings(targetModel);
-+                        const check = this._hostPolicy.evaluate({ tokens, contextWindow: targetModel.contextWindow, settings });
-+                        if (check.trigger) {
-+                            this._notifyHostResult({
-+                                status: "still-over-threshold",
-+                                tokens,
-+                                contextWindow: targetModel.contextWindow,
-+                                thresholdTokens: check.thresholdTokens,
-+                            });
-+                            if (this._hostPause) return { action: "end" };
-+                        }
-+                    }
-+                    this._hostDispatchSnapshot = this._hostSnapshot();
++            if (!isVirtualModel(model)) {
++                // This extra trigger includes the newly published input. Do not repeat a
++                // compaction already attempted by an earlier SDK checkpoint for this request.
++                if (this._hostEnabled() && !compactionChecked && this._exceedsCompactionThreshold(model, projection)) {
++                    await this._runAutoCompaction("threshold", false, model);
++                    ({ previous, context } = await prepare());
 +                }
 +                this._compactionCheckedBeforeRequest = false;
-+                return { ...previous, context, model: targetModel, thinkingLevel: targetThinkingLevel };
-+            };
-+            if (!isVirtualModel(model)) {
-+                return await finishWithHostCheck(model, thinkingLevel);
+                 return { ...previous, context, model, thinkingLevel };
 +            }
              // The selection stays in agent state; only this request uses the routed model. A routing
              // failure rejects, which ends the run with an error response. Only messages the user wrote
              // start a turn; extension messages can follow them, e.g. from before_agent_start.
-@@ -544,16 +1028,15 @@ export class AgentSession {
-             if (route.state !== undefined && route.state !== state) {
-                 const data = { provider: model.provider, modelId: model.id, state: route.state };
-                 const entry = this.sessionManager.getEntry(this.sessionManager.appendCustomEntry(VIRTUAL_MODEL_STATE_ENTRY, data));
--                if (entry)
-+                if (entry) {
-+                    if (baseline) baseline.leaf = entry.id;
-                     this._emit({ type: "entry_appended", entry });
-+                }
+@@ -549,10 +902,12 @@ export class AgentSession {
              }
              // The route stands: the router already decided this request. The state entry does not change
              // the projection.
 -            if (this._exceedsCompactionThreshold(route.model, projection)) {
 -                await this._runAutoCompaction("threshold", false);
--                ({ previous, context } = await prepare());
--            }
--            return { ...previous, context, model: route.model, thinkingLevel: route.thinkingLevel };
 +            if (this._hostEnabled()) this._hostRequestRoute = { selection: model, route };
-+            return await finishWithHostCheck(route.model, route.thinkingLevel);
++            if (!compactionChecked && this._exceedsCompactionThreshold(route.model, projection)) {
++                await this._runAutoCompaction("threshold", false, route.model);
+                 ({ previous, context } = await prepare());
+             }
++            this._compactionCheckedBeforeRequest = false;
+             return { ...previous, context, model: route.model, thinkingLevel: route.thinkingLevel };
          };
      }
-     async _dispatchTurnEndBoundary(message, toolResults) {
-@@ -726,8 +1209,8 @@ export class AgentSession {
+@@ -726,8 +1081,8 @@ export class AgentSession {
      _emitQueueUpdate() {
          this._emit({
              type: "queue_update",
@@ -705,7 +532,7 @@ index 38d0081..42f704c 100644
          });
      }
      async _emitSessionCompactFailed(event) {
-@@ -752,13 +1235,14 @@ export class AgentSession {
+@@ -752,13 +1107,14 @@ export class AgentSession {
          this._resolveIdleWait = undefined;
          resolve();
      }
@@ -722,7 +549,7 @@ index 38d0081..42f704c 100644
              this._emit({ type: "agent_settled", aborted });
          }
          finally {
-@@ -771,10 +1255,12 @@ export class AgentSession {
+@@ -771,10 +1127,12 @@ export class AgentSession {
                      await action();
              }
              finally {
@@ -735,7 +562,7 @@ index 38d0081..42f704c 100644
          this._resolveIdleWaitIfIdle();
      }
      /** Internal handler for agent events - shared by subscribe and reconnect */
-@@ -798,24 +1284,29 @@ export class AgentSession {
+@@ -798,24 +1156,29 @@ export class AgentSession {
                  this._nestedToolCalls.clear();
              }
          }
@@ -776,7 +603,7 @@ index 38d0081..42f704c 100644
              }
              // Normalize queued images at delivery, before events and persistence see the message,
              // so they get the same resize as idle prompts with the current model's limits (#11738).
-@@ -873,6 +1364,7 @@ export class AgentSession {
+@@ -873,6 +1236,7 @@ export class AgentSession {
          }
      };
      _willRetryAfterAgentEnd(event) {
@@ -784,7 +611,7 @@ index 38d0081..42f704c 100644
          if (this._agentRunAbortRequested)
              return false;
          const settings = this.settingsManager.getRetrySettings();
-@@ -1085,6 +1577,20 @@ export class AgentSession {
+@@ -1085,6 +1449,20 @@ export class AgentSession {
       * Call this when completely done with the session.
       */
      dispose() {
@@ -805,7 +632,7 @@ index 38d0081..42f704c 100644
          try {
              this.abortRetry();
              this.abortCompaction();
-@@ -1108,7 +1614,7 @@ export class AgentSession {
+@@ -1108,7 +1486,7 @@ export class AgentSession {
      // Read-only State Access
      // =========================================================================
      /** Refresh the public finalized transcript from the canonical session projection. */
@@ -814,7 +641,7 @@ index 38d0081..42f704c 100644
          this._refreshFinalizedContext();
      }
      /** Full agent state */
-@@ -1120,7 +1626,7 @@ export class AgentSession {
+@@ -1120,7 +1498,7 @@ export class AgentSession {
          return this._cacheWarmer?.status;
      }
      /** Persist the cache-warming mode and immediately reconcile active warming. */
@@ -823,7 +650,7 @@ index 38d0081..42f704c 100644
          this.settingsManager.setCacheWarmingMode(mode);
          this._cacheWarmer?.onModeChanged();
      }
-@@ -1210,7 +1716,7 @@ export class AgentSession {
+@@ -1210,7 +1588,7 @@ export class AgentSession {
       * Also rebuilds the system prompt to reflect the new tool set.
       * Changes take effect on the next agent turn.
       */
@@ -832,7 +659,7 @@ index 38d0081..42f704c 100644
          const previous = this.getActiveToolNames();
          this._setActiveTools(toolNames);
          // A loadout that deactivates a tool of the restored one replaces it, and its pending tools are
-@@ -1297,7 +1803,7 @@ export class AgentSession {
+@@ -1297,7 +1675,7 @@ export class AgentSession {
              const descriptions = new Map();
              for (const { definition, sourceInfo } of hooks) {
                  try {
@@ -841,7 +668,7 @@ index 38d0081..42f704c 100644
                      for (const [name, description] of Object.entries(changes?.descriptions ?? {})) {
                          descriptions.set(name, description);
                      }
-@@ -1357,7 +1863,7 @@ export class AgentSession {
+@@ -1357,7 +1735,7 @@ export class AgentSession {
          return this._scopedModels;
      }
      /** Update scoped models for cycling */
@@ -850,7 +677,7 @@ index 38d0081..42f704c 100644
          this._scopedModels = scopedModels;
      }
      /** File-based prompt templates */
-@@ -1527,14 +2033,25 @@ export class AgentSession {
+@@ -1527,14 +1905,24 @@ export class AgentSession {
       * starting another, and an abort requested meanwhile aborts the run as soon as it exists.
       * @param onStarted Called once the run's messages are prepared, before the first request.
       */
@@ -858,7 +685,6 @@ index 38d0081..42f704c 100644
 +    async _startRun(trigger, onStarted, assertHostAdmission) {
 +        this._messageControl?.assertLive();
 +        this._compactionCheckedBeforeRequest = false;
-+        this._hostCompactedForRequest = false;
          this._isAgentRunActive = true;
          this._agentRunAbortRequested = false;
 +        // Register the starting message before before_agent_start can enqueue more input.
@@ -878,7 +704,7 @@ index 38d0081..42f704c 100644
              this._isAgentRunActive = false;
              this._flushPendingBashMessages();
              this._flushPendingCustomMessages();
-@@ -1545,14 +2062,40 @@ export class AgentSession {
+@@ -1545,14 +1933,37 @@ export class AgentSession {
          // have while idle. No run exists yet, so they cannot split a tool call from its result.
          this._flushPendingBashMessages();
          this._flushPendingCustomMessages();
@@ -894,17 +720,14 @@ index 38d0081..42f704c 100644
 +    async _startRunPrepared(messages, onStarted) {
 +        this._messageControl?.assertLive();
 +        const hostResume = this._messageControl?.consumeHostResume() === true;
-+        if (hostResume) {
++        if (hostResume)
 +            this._hostResumeBatch = true;
-+            this._promptHostResume = undefined;
-+        }
 +        this._compactionCheckedBeforeRequest = false;
-+        this._hostCompactedForRequest = false;
 +        this._isAgentRunActive = true;
 +        this._agentRunAbortRequested = false;
 +        this._flushPendingBashMessages();
 +        this._flushPendingCustomMessages();
-+        try {
+         try {
 +            await this._runAgentPrompt(messages, undefined, onStarted);
 +        }
 +        finally {
@@ -917,7 +740,7 @@ index 38d0081..42f704c 100644
 +        this._messageControl?.assertLive();
 +        this._failedResponse = failedResponse;
 +        let started = false;
-         try {
++        try {
 +            this._recordSelection();
 +            // Keep late tool registration/loadout semantics identical for prompts and recovery.
 +            this._pendingToolNames.clear();
@@ -926,7 +749,7 @@ index 38d0081..42f704c 100644
              await this.agent.prompt(messages);
              while (!this._agentRunAbortRequested) {
                  if (await this._handlePostAgentRun()) {
-@@ -1572,10 +2115,61 @@ export class AgentSession {
+@@ -1572,10 +1983,60 @@ export class AgentSession {
              if (this._agentRunAbortRequested)
                  this._finishCancelledRetry();
              this._failedResponse = undefined;
@@ -952,7 +775,7 @@ index 38d0081..42f704c 100644
 +    async _idleBody_retryLastFailedTurn(ref, options) {
 +        if (this._messageControl && !this._messageControl.hasScope())
 +            return this._messageControl.runAuxiliary(() => this._idleBody_retryLastFailedTurn(ref, options));
-+        if (this._hostPause || this._hostAwaitingUser) throw new Error("Session stopped: send a new message to resume");
++        if (this._hostAwaitingUser) throw new Error("Session stopped: send a new message to resume");
 +        if (!this.isIdle || this._isEmittingAgentSettled || this._isBeforeSettle || this.agent.hasQueuedMessages()) {
 +            throw new Error("Cannot retry while the session is busy or has queued messages");
 +        }
@@ -976,7 +799,6 @@ index 38d0081..42f704c 100644
 +            this._retryAttempt = 0;
 +            this._overflowRecoveryAttempted = false;
 +            this._compactionCheckedBeforeRequest = false;
-+            this._hostCompactedForRequest = false;
 +            running = true;
 +            await this._runAgentPrompt([], message, () => options?.preflightResult?.("started"));
 +        }
@@ -989,7 +811,7 @@ index 38d0081..42f704c 100644
          }
      }
      /**
-@@ -1584,15 +2178,20 @@ export class AgentSession {
+@@ -1584,15 +2045,20 @@ export class AgentSession {
       * message followed by pending nextTurn messages (consumed here) and handler messages, with a
       * system patch first when the prompt changed.
       */
@@ -999,8 +821,7 @@ index 38d0081..42f704c 100644
          // Check if we need to compact before sending (catches aborted responses).
          // The starting message is sent below, so do not call agent.continue() here.
          const lastAssistant = this._findLastAssistantMessage();
--        if (lastAssistant) {
-+        if (lastAssistant && !this._hostEnabled()) {
+         if (lastAssistant) {
              await this._checkCompaction(lastAssistant, false);
          }
 +        this._messageControl?.assertLive();
@@ -1012,7 +833,7 @@ index 38d0081..42f704c 100644
          // Handlers may edit event.systemPromptOptions.selectedTools or call setActiveTools(),
          // which updates the live loadout instead. An explicit edit wins; otherwise the live
          // loadout is authoritative, so a setActiveTools() call is not undone here.
-@@ -1608,14 +2207,14 @@ export class AgentSession {
+@@ -1608,14 +2074,14 @@ export class AgentSession {
              // Normalize images after before_agent_start so extension-driven model selection
              // determines the resize profile used for the request and history.
              const normalized = await this._normalizePromptImages(trigger.images);
@@ -1032,29 +853,29 @@ index 38d0081..42f704c 100644
          messages.push(...this._pendingNextTurnMessages);
          this._pendingNextTurnMessages = [];
          for (const msg of result.messages) {
-@@ -1636,6 +2235,7 @@ export class AgentSession {
+@@ -1636,6 +2102,7 @@ export class AgentSession {
          return messages;
      }
      async _handlePostAgentRun() {
-+        if (this._hostPause || this._hostAwaitingUser || this._hostDisposed) return false;
++        if (this._hostAwaitingUser || this._hostDisposed) return false;
          const message = this._lastAssistantMessage;
          this._lastAssistantMessage = undefined;
          if (this._agentRunAbortRequested) {
-@@ -1666,11 +2266,13 @@ export class AgentSession {
+@@ -1666,11 +2133,13 @@ export class AgentSession {
          if (await this._checkCompaction(message)) {
              return !this._agentRunAbortRequested;
          }
-+        if (this._hostPause || this._hostAwaitingUser || this._hostDisposed) return false;
++        if (this._hostAwaitingUser || this._hostDisposed) return false;
          // The low-level loop drains both queues before agent_end. Messages queued by
          // agent_end handlers require a fresh run before pre-settlement handlers fire.
          return !this._agentRunAbortRequested && this.agent.hasQueuedMessages();
      }
      async _runBeforeSettleBoundary() {
-+        if (this._hostPause || this._hostAwaitingUser || this._hostDisposed) return false;
++        if (this._hostAwaitingUser || this._hostDisposed) return false;
          if (!this._extensionRunner.hasHandlers("agent_before_settle"))
              return this.agent.hasQueuedMessages();
          this._isBeforeSettle = true;
-@@ -1736,13 +2338,24 @@ export class AgentSession {
+@@ -1736,13 +2205,24 @@ export class AgentSession {
       * @throws Error if streaming and no streamingBehavior specified
       * @throws Error if no model selected or no API key available (when not streaming)
       */
@@ -1080,7 +901,7 @@ index 38d0081..42f704c 100644
          // Handle extension commands first (execute immediately, even during streaming)
          // Extension commands manage their own LLM interaction via pi.sendMessage()
          if (expandPromptTemplates && text.startsWith("/")) {
-@@ -1764,25 +2377,67 @@ export class AgentSession {
+@@ -1764,25 +2244,61 @@ export class AgentSession {
              prepared = await this._preparePrompt(text, options);
              if (!prepared)
                  return;
@@ -1110,21 +931,16 @@ index 38d0081..42f704c 100644
 -        if (this.isStreaming) {
 -            await this._queuePrompt(prepared.text, prepared.images, options);
 -            return;
+-        }
+-        await this._startRun({ messageType: "user", prompt: prepared.text, images: prepared.images }, () => preflightResult?.("started"));
 +        const queued = this._queuePreparedIfNeeded(prepared, options);
 +        if (queued) return await queued;
-+        const hostResumeGrant = this._hostPolicy && (this._hostPause || this._hostAwaitingUser || this.agent.hasQueuedMessages())
-+            ? this._beginPromptHostResume()
-+            : undefined;
-+        try {
-+            await this._startRun({ messageType: "user", prompt: prepared.text, images: prepared.images, controlMessageId: options?.controlMessageId }, (message) => {
-+                this._trackPromptInput(message, options?.onPendingInput);
-+                preflightResult?.("started");
-+            }, assertHostAdmission);
-         }
--        await this._startRun({ messageType: "user", prompt: prepared.text, images: prepared.images }, () => preflightResult?.("started"));
-+        finally {
-+            this._releasePromptHostResume(hostResumeGrant);
-+        }
++        if (this._hostPolicy && (this._hostAwaitingUser || this.agent.hasQueuedMessages()))
++            this._hostResumeBatch = true;
++        await this._startRun({ messageType: "user", prompt: prepared.text, images: prepared.images, controlMessageId: options?.controlMessageId }, (message) => {
++            this._trackPromptInput(message, options?.onPendingInput);
++            preflightResult?.("started");
++        }, assertHostAdmission);
 +    }
 +    // A pending lease may be published before dispatch or retained after an abort.
 +    // Cancel by identity and omit only its model projection, not the visible history.
@@ -1146,7 +962,7 @@ index 38d0081..42f704c 100644
 +            return Promise.resolve().then(() => { options?.preflightResult?.("queued"); });
 +        }
 +        if (this._hostPolicy && options?.source === "extension" &&
-+            (this._hostPause || this._hostAwaitingUser || this.agent.hasQueuedMessages()))
++            (this._hostAwaitingUser || this.agent.hasQueuedMessages()))
 +            return this._queueFollowUp(prepared.text, prepared.images, options.onPendingInput, options).then(() => { options.preflightResult?.("queued"); });
 +        return undefined;
 +    }
@@ -1157,7 +973,7 @@ index 38d0081..42f704c 100644
      }
      /**
       * Run input hooks and expand skills and templates.
-@@ -1829,10 +2484,10 @@ export class AgentSession {
+@@ -1829,10 +2345,10 @@ export class AgentSession {
              throw new Error("Agent is already processing. Specify streamingBehavior ('steer' or 'followUp') to queue the message.");
          }
          if (options.streamingBehavior === "followUp") {
@@ -1170,7 +986,7 @@ index 38d0081..42f704c 100644
          }
          options.preflightResult?.("queued");
      }
-@@ -1919,7 +2574,9 @@ export class AgentSession {
+@@ -1919,7 +2435,9 @@ export class AgentSession {
       * @param options Input source; defaults to interactive
       * @throws Error if text is an extension command
       */
@@ -1181,7 +997,7 @@ index 38d0081..42f704c 100644
          return this._queueUserInput(text, images, "steer", options?.source ?? "interactive");
      }
      /**
-@@ -1930,15 +2587,18 @@ export class AgentSession {
+@@ -1930,15 +2448,18 @@ export class AgentSession {
       * @param options Input source; defaults to interactive
       * @throws Error if text is an extension command
       */
@@ -1204,7 +1020,7 @@ index 38d0081..42f704c 100644
          const content = [{ type: "text", text }];
          if (images) {
              content.push(...images);
-@@ -1947,13 +2607,16 @@ export class AgentSession {
+@@ -1947,13 +2468,16 @@ export class AgentSession {
          if (images?.length)
              this._queuedMessagesWithImages.add(message);
          this.agent.steer(message);
@@ -1224,7 +1040,7 @@ index 38d0081..42f704c 100644
          const content = [{ type: "text", text }];
          if (images) {
              content.push(...images);
-@@ -1962,6 +2625,8 @@ export class AgentSession {
+@@ -1962,6 +2486,8 @@ export class AgentSession {
          if (images?.length)
              this._queuedMessagesWithImages.add(message);
          this.agent.followUp(message);
@@ -1233,7 +1049,7 @@ index 38d0081..42f704c 100644
      }
      /** Replace a queued user message's images in place with normalized ones, appending hints to its text. */
      async _normalizeQueuedMessageImages(message) {
-@@ -2003,7 +2668,7 @@ export class AgentSession {
+@@ -2003,7 +2529,7 @@ export class AgentSession {
       * @param options.triggerTurn If true and not streaming, triggers a new LLM turn
       * @param options.deliverAs Delivery mode: "steer", "followUp", or "nextTurn"
       */
@@ -1242,12 +1058,12 @@ index 38d0081..42f704c 100644
          const appMessage = {
              role: "custom",
              customType: message.customType,
-@@ -2013,6 +2678,13 @@ export class AgentSession {
+@@ -2013,6 +2539,13 @@ export class AgentSession {
              details: message.details,
              timestamp: Date.now(),
          };
 +        if (this._hostPolicy) this.agent.orderPendingMessages([appMessage]);
-+        if (this._hostPolicy && (this._hostPause || this._hostAwaitingUser)
++        if (this._hostPolicy && this._hostAwaitingUser
 +            && options?.triggerTurn && options.deliverAs !== "nextTurn") {
 +            this.agent.followUp(appMessage);
 +            this._emitQueueUpdate();
@@ -1256,7 +1072,7 @@ index 38d0081..42f704c 100644
          if (options?.deliverAs === "nextTurn") {
              this._pendingNextTurnMessages.push(appMessage);
          }
-@@ -2069,7 +2741,7 @@ export class AgentSession {
+@@ -2069,7 +2602,7 @@ export class AgentSession {
       * @param options.deliverAs Delivery mode when streaming: "steer" or "followUp"
       * @param options.expandPromptTemplates Whether to dispatch extension commands and expand skill commands and prompt templates. Default: false.
       */
@@ -1265,7 +1081,7 @@ index 38d0081..42f704c 100644
          // Normalize content to text string + optional images
          let text;
          let images;
-@@ -2103,26 +2775,35 @@ export class AgentSession {
+@@ -2103,26 +2636,35 @@ export class AgentSession {
       * Useful for restoring to editor when user aborts.
       * @returns Object with steering and followUp arrays
       */
@@ -1307,7 +1123,7 @@ index 38d0081..42f704c 100644
      }
      get resourceLoader() {
          return this._resourceLoader;
-@@ -2131,6 +2812,22 @@ export class AgentSession {
+@@ -2131,6 +2673,20 @@ export class AgentSession {
       * Abort current operation and wait for agent to become idle.
       */
      async abort() {
@@ -1320,8 +1136,6 @@ index 38d0081..42f704c 100644
 +            this._hostStopGeneration++;
 +            this._hostAwaitingUser = true;
 +            this._hostResumeBatch = false;
-+            this._promptHostResume = undefined;
-+            this._hostCompactedForRequest = false;
 +        }
 +        await this._abortCurrentOperation();
 +    }
@@ -1330,7 +1144,7 @@ index 38d0081..42f704c 100644
          if (this._isAgentRunActive) {
              this._agentRunAbortRequested = true;
          }
-@@ -2167,12 +2864,13 @@ export class AgentSession {
+@@ -2167,12 +2723,13 @@ export class AgentSession {
       * Persists to global defaults only when options.persist is true.
       * @throws Error if no auth is configured for the model
       */
@@ -1346,7 +1160,7 @@ index 38d0081..42f704c 100644
          this.agent.state.model = model;
          this.sessionManager.appendModelChange(model.provider, model.id);
          if (options.persist) {
-@@ -2205,7 +2903,7 @@ export class AgentSession {
+@@ -2205,7 +2762,7 @@ export class AgentSession {
       * @param direction - "forward" (default) or "backward"
       * @returns The new model info, or undefined if only one model available
       */
@@ -1355,7 +1169,7 @@ index 38d0081..42f704c 100644
          if (this._scopedModels.length > 0) {
              return this._cycleScopedModel(direction, options);
          }
-@@ -2267,7 +2965,7 @@ export class AgentSession {
+@@ -2267,7 +2824,7 @@ export class AgentSession {
       * Saves the clamped level to the session transcript only if the level actually changes.
       * Persists the requested level to global defaults only when options.persist is true.
       */
@@ -1364,7 +1178,7 @@ index 38d0081..42f704c 100644
          const availableLevels = this.getAvailableThinkingLevels();
          const effectiveLevel = availableLevels.includes(level) ? level : this._clampThinkingLevel(level, availableLevels);
          // Only persist if actually changing
-@@ -2291,7 +2989,7 @@ export class AgentSession {
+@@ -2291,7 +2848,7 @@ export class AgentSession {
       * Cycle to next thinking level.
       * @returns New level, or undefined if model doesn't support thinking
       */
@@ -1373,7 +1187,7 @@ index 38d0081..42f704c 100644
          if (!this.supportsThinking())
              return undefined;
          const levels = this.getAvailableThinkingLevels();
-@@ -2335,7 +3033,7 @@ export class AgentSession {
+@@ -2335,7 +2892,7 @@ export class AgentSession {
      // =========================================================================
      // Queue Mode Management
      // =========================================================================
@@ -1382,7 +1196,7 @@ index 38d0081..42f704c 100644
          this.agent.steeringMode = this.settingsManager.getSteeringMode();
          this.agent.followUpMode = this.settingsManager.getFollowUpMode();
      }
-@@ -2343,7 +3041,7 @@ export class AgentSession {
+@@ -2343,7 +2900,7 @@ export class AgentSession {
       * Set steering message mode.
       * Saves to settings.
       */
@@ -1391,7 +1205,7 @@ index 38d0081..42f704c 100644
          this.agent.steeringMode = mode;
          this.settingsManager.setSteeringMode(mode);
      }
-@@ -2351,7 +3049,7 @@ export class AgentSession {
+@@ -2351,7 +2908,7 @@ export class AgentSession {
       * Set follow-up message mode.
       * Saves to settings.
       */
@@ -1400,7 +1214,7 @@ index 38d0081..42f704c 100644
          this.agent.followUpMode = mode;
          this.settingsManager.setFollowUpMode(mode);
      }
-@@ -2383,8 +3081,8 @@ export class AgentSession {
+@@ -2383,8 +2940,8 @@ export class AgentSession {
       *
       * @param customInstructions Optional instructions for the compaction summary
       */
@@ -1411,7 +1225,7 @@ index 38d0081..42f704c 100644
          this._compactionAbortController = new AbortController();
          this._emit({ type: "compaction_start", reason: "manual" });
          let fromExtension = false;
-@@ -2396,7 +3094,7 @@ export class AgentSession {
+@@ -2396,7 +2953,7 @@ export class AgentSession {
              }
              const settings = this.settingsManager.getCompactionSettings(model);
              const pathEntries = this.sessionManager.getBranch();
@@ -1420,7 +1234,7 @@ index 38d0081..42f704c 100644
              if (!preparation) {
                  // Check why we can't compact
                  const lastEntry = pathEntries[pathEntries.length - 1];
-@@ -2410,6 +3108,7 @@ export class AgentSession {
+@@ -2410,6 +2967,7 @@ export class AgentSession {
                  const result = (await this._extensionRunner.emit({
                      type: "session_before_compact",
                      preparation,
@@ -1428,16 +1242,7 @@ index 38d0081..42f704c 100644
                      branchEntries: pathEntries,
                      customInstructions,
                      reason: "manual",
-@@ -2544,7 +3243,7 @@ export class AgentSession {
-      * @param skipAbortedCheck If false, include aborted messages (for pre-prompt check). Default: true
-      * @returns Whether the post-run loop should call `agent.continue()` for overflow recovery or queued messages
-      */
--    async _checkCompaction(assistantMessage, skipAbortedCheck = true) {
-+    async _checkCompaction(assistantMessage, skipAbortedCheck = true, willRetry = false) {
-         const settings = this.settingsManager.getCompactionSettings(this.model);
-         if (!settings.enabled)
-             return false;
-@@ -2596,7 +3295,7 @@ export class AgentSession {
+@@ -2596,7 +3154,7 @@ export class AgentSession {
              // Case 2: the response completed successfully. Compact, but do not retry because
              // agent.continue() cannot continue from a completed assistant response.
              if (!willRetry) {
@@ -1446,7 +1251,7 @@ index 38d0081..42f704c 100644
              }
              if (this._overflowRecoveryAttempted) {
                  const errorMessage = contextOverflow
-@@ -2622,47 +3321,51 @@ export class AgentSession {
+@@ -2622,47 +3180,51 @@ export class AgentSession {
              // Persistently omit the selected final attempt before post-run recovery compaction.
              this._overflowRecoveryAttempted = true;
              this._omitRecoveryAttempt(assistantMessage);
@@ -1528,7 +1333,7 @@ index 38d0081..42f704c 100644
      }
      /**
       * Execute threshold or overflow compaction. Manual compaction uses
-@@ -2674,9 +3377,10 @@ export class AgentSession {
+@@ -2674,9 +3236,9 @@ export class AgentSession {
       * @param willRetry Whether to continue the interrupted turn after overflow compaction
       * @returns Whether the post-run loop should call `agent.continue()`
       */
@@ -1536,29 +1341,24 @@ index 38d0081..42f704c 100644
 +    async _runAutoCompaction(reason, willRetry, effectiveModel = this.model) {
          const model = this.model;
 -        const settings = this.settingsManager.getCompactionSettings(model);
-+        const host = this._hostEnabled();
 +        const settings = this.settingsManager.getCompactionSettings(effectiveModel);
          let abortController;
          let started = false;
          let fromExtension = false;
-@@ -2685,11 +3389,15 @@ export class AgentSession {
-             if (!model) {
+@@ -2686,10 +3248,11 @@ export class AgentSession {
                  return false;
              }
-+            const baseline = { leaf: this.sessionManager.getLeafId(), model: this.model, generation: this._hostGeneration };
              const pathEntries = this.sessionManager.getBranch();
 -            const preparation = prepareCompaction(pathEntries, settings);
 +            const preparation = this._prepareCompaction(pathEntries, settings);
              if (!preparation) {
-+                if (host)
-+                    this._notifyHostResult({ status: "nothing-to-compact" });
                  return false;
              }
 +            this._compactionCheckedBeforeRequest = true;
              abortController = new AbortController();
              this._autoCompactionAbortController = abortController;
              started = true;
-@@ -2700,6 +3408,7 @@ export class AgentSession {
+@@ -2700,6 +3263,7 @@ export class AgentSession {
                  const extensionResult = (await this._extensionRunner.emit({
                      type: "session_before_compact",
                      preparation,
@@ -1566,52 +1366,7 @@ index 38d0081..42f704c 100644
                      branchEntries: pathEntries,
                      customInstructions: undefined,
                      reason,
-@@ -2739,6 +3448,14 @@ export class AgentSession {
-                 details = compactResult.details;
-             }
-             abortController.signal.throwIfAborted();
-+            if (host && (baseline.leaf !== this.sessionManager.getLeafId()
-+                || baseline.model !== this.model
-+                || baseline.generation !== this._hostGeneration
-+                || this._hostDisposed)) {
-+                const error = new Error("Context changed before compaction could be committed");
-+                error.contextChanged = true;
-+                throw error;
-+            }
-             this.sessionManager.appendCompaction(summary, firstKeptEntryId, tokensBefore, details, fromExtension, usage);
-             const newEntries = this.sessionManager.getEntries();
-             this._refreshFinalizedContext();
-@@ -2763,6 +3480,10 @@ export class AgentSession {
-                 details,
-             };
-             this._emit({ type: "compaction_end", reason, result, aborted: false, willRetry });
-+            if (this._hostEnabled()) {
-+                this._hostCompactedForRequest = true;
-+                this._notifyHostResult({ status: "success" });
-+            }
-             if (willRetry)
-                 return true;
-             // Auto-compaction can complete while follow-up/steering/custom messages are waiting.
-@@ -2794,6 +3515,18 @@ export class AgentSession {
-                     fromExtension,
-                 });
-             }
-+            if (this._hostEnabled() && !this._hostDisposed) {
-+                if (aborted) {
-+                    this._notifyHostResult({ status: "cancelled" });
-+                }
-+                else {
-+                    const described = this._hostPolicy?.describeError?.(error) ?? message;
-+                    this._notifyHostResult({
-+                        status: error?.contextChanged ? "context-changed" : "failed",
-+                        errorMessage: described,
-+                    });
-+                }
-+            }
-             return false;
-         }
-         finally {
-@@ -2806,14 +3539,14 @@ export class AgentSession {
+@@ -2806,14 +3370,14 @@ export class AgentSession {
      /**
       * Toggle auto-compaction setting.
       */
@@ -1628,7 +1383,7 @@ index 38d0081..42f704c 100644
          if (bindings.uiContext !== undefined) {
              this._extensionUIContext = bindings.uiContext;
          }
-@@ -2838,7 +3571,7 @@ export class AgentSession {
+@@ -2838,7 +3402,7 @@ export class AgentSession {
          this._extensionRunner.reportUnhandledMcpServers();
          await this.extendResourcesFromExtensions(this._sessionStartEvent.reason === "reload" ? "reload" : "startup");
      }
@@ -1637,7 +1392,7 @@ index 38d0081..42f704c 100644
          if (!this._extensionRunner.hasHandlers("resources_discover")) {
              return;
          }
-@@ -2919,6 +3652,9 @@ export class AgentSession {
+@@ -2919,6 +3483,9 @@ export class AgentSession {
              return [...extensionCommands, ...templates, ...skills];
          };
          runner.bindCore({
@@ -1647,7 +1402,7 @@ index 38d0081..42f704c 100644
              sendMessage: (message, options) => {
                  this.sendCustomMessage(message, options).catch((err) => {
                      runner.emitError({
-@@ -2937,31 +3673,25 @@ export class AgentSession {
+@@ -2937,31 +3504,25 @@ export class AgentSession {
                      });
                  });
              },
@@ -1685,7 +1440,7 @@ index 38d0081..42f704c 100644
              getCommands,
              setModel: async (model) => {
                  if (!this._modelRuntime.hasConfiguredAuth(model.provider))
-@@ -3006,26 +3736,26 @@ export class AgentSession {
+@@ -3006,26 +3567,26 @@ export class AgentSession {
              executeTool: (callerId, name, args, options) => this._executeNestedToolCall(callerId, name, args, options),
              getCallableTools: () => this._getCallableTools(),
          }, {
@@ -1722,7 +1477,7 @@ index 38d0081..42f704c 100644
          });
      }
      _refreshToolRegistry(options) {
-@@ -3156,13 +3886,14 @@ export class AgentSession {
+@@ -3156,13 +3717,14 @@ export class AgentSession {
              includeAllExtensionTools: options.includeAllExtensionTools,
          });
      }
@@ -1738,7 +1493,7 @@ index 38d0081..42f704c 100644
          const oldRunner = this._extensionRunner;
          const previousFlagValues = oldRunner.getFlagValues();
          await emitSessionShutdownEvent(oldRunner, { type: "session_shutdown", reason: "reload" });
-@@ -3304,7 +4035,7 @@ export class AgentSession {
+@@ -3304,7 +3866,7 @@ export class AgentSession {
      /**
       * Toggle auto-retry setting.
       */
@@ -1747,7 +1502,7 @@ index 38d0081..42f704c 100644
          this.settingsManager.setRetryEnabled(enabled);
      }
      // =========================================================================
-@@ -3319,7 +4050,7 @@ export class AgentSession {
+@@ -3319,7 +3881,7 @@ export class AgentSession {
       * @param options.id Optional identifier included in bash execution update events
       * @param options.operations Custom BashOperations for remote execution
       */
@@ -1756,7 +1511,7 @@ index 38d0081..42f704c 100644
          const abortController = new AbortController();
          this._bashAbortControllers.add(abortController);
          // Apply command prefix if configured (e.g., "shopt -s expand_aliases" for alias support)
-@@ -3345,7 +4076,7 @@ export class AgentSession {
+@@ -3345,7 +3907,7 @@ export class AgentSession {
       * Record a bash execution result in session history.
       * Used by executeBash and by extensions that handle bash execution themselves.
       */
@@ -1765,7 +1520,7 @@ index 38d0081..42f704c 100644
          const bashMessage = {
              role: "bashExecution",
              command,
-@@ -3403,7 +4134,7 @@ export class AgentSession {
+@@ -3403,7 +3965,7 @@ export class AgentSession {
      /**
       * Set a display name for the current session.
       */
@@ -1774,7 +1529,7 @@ index 38d0081..42f704c 100644
          this.sessionManager.appendSessionInfo(name);
          const event = { type: "session_info_changed", name: this.sessionManager.getSessionName() };
          this._emit(event);
-@@ -3423,7 +4154,7 @@ export class AgentSession {
+@@ -3423,7 +3985,7 @@ export class AgentSession {
       * @param options.label Label to attach to the branch summary entry
       * @returns Result with editorText (if user message) and cancelled status
       */
@@ -1783,7 +1538,7 @@ index 38d0081..42f704c 100644
          if (this.isStreaming || this._promptPreflightCount > 0) {
              throw new Error("Wait for the current response to finish before navigating the session tree.");
          }
-@@ -3528,6 +4259,8 @@ export class AgentSession {
+@@ -3528,6 +4090,8 @@ export class AgentSession {
                  summaryDetails = extensionSummary.details;
                  summaryUsage = extensionSummary.usage;
              }
@@ -1792,7 +1547,7 @@ index 38d0081..42f704c 100644
              // Switch leaf (with or without summary)
              // Summary is attached at the navigation target position (newLeafId), not the old branch
              let summaryEntry;
-@@ -3654,7 +4387,7 @@ export class AgentSession {
+@@ -3654,7 +4218,7 @@ export class AgentSession {
          };
      }
      getContextUsage() {
@@ -1801,7 +1556,7 @@ index 38d0081..42f704c 100644
          if (!model)
              return undefined;
          const contextWindow = model.contextWindow ?? 0;
-@@ -3680,7 +4413,7 @@ export class AgentSession {
+@@ -3680,7 +4244,7 @@ export class AgentSession {
              if (!hasPostCompactionUsage)
                  return { tokens: null, contextWindow, percent: null };
          }
@@ -1810,7 +1565,7 @@ index 38d0081..42f704c 100644
          const percent = (estimate.tokens / contextWindow) * 100;
          return {
              tokens: estimate.tokens,
-@@ -3721,7 +4454,7 @@ export class AgentSession {
+@@ -3721,7 +4285,7 @@ export class AgentSession {
       * Ask the current model to describe what went wrong in this session for a bug report.
       * Used when the user declines to share the transcript itself.
       */
@@ -1819,7 +1574,7 @@ index 38d0081..42f704c 100644
          const model = this.model;
          if (!model) {
              throw new Error("No model selected");
-@@ -3777,6 +4510,12 @@ export class AgentSession {
+@@ -3777,6 +4341,12 @@ export class AgentSession {
          context.sendUserMessage = (content, options) => this.sendUserMessage(content, options);
          return context;
      }
@@ -2586,10 +2341,10 @@ index 0000000..1a81f26
 +export interface MessageControlHandle { submit(request: MessageSubmitRequest, source?: "user" | "extension" | "system", options?: { expandPromptTemplates?: boolean }): Promise<ControlResult<MessageAck>>; getSnapshot(): ControlSnapshot; changePending(request: ChangePendingMessageRequest): Promise<ControlResult<ChangePendingMessageResult>>; recover(request: PendingMessageRequest): ControlResult<RecoverPendingMessageResult>; stop(identity: ControlIdentity): ControlResult<StopMessageControlResult>; subscribe(listener: (update: MessageControlUpdate) => void): () => void; readonly signal: AbortSignal | undefined; waitForIdle(): Promise<void>; dispose(): void }
 diff --git a/node_modules/@earendil-works/pi-coding-agent/dist/core/message-control.js b/node_modules/@earendil-works/pi-coding-agent/dist/core/message-control.js
 new file mode 100644
-index 0000000..4c79d78
+index 0000000..62f9208
 --- /dev/null
 +++ b/node_modules/@earendil-works/pi-coding-agent/dist/core/message-control.js
-@@ -0,0 +1,643 @@
+@@ -0,0 +1,642 @@
 +import { AsyncLocalStorage } from "node:async_hooks";
 +import { randomUUID } from "node:crypto";
 +
@@ -2756,7 +2511,7 @@ index 0000000..4c79d78
 +        if (this.disposed || this.active || this.operation || this.tasks.size || this.invocations.size) return false;
 +        if (this.phase !== "idle" || !this.session.isIdle || this.session.isCompacting) return false;
 +        if (this.session._compactionAbortController || this.session._idleLease || this.session._idleDisposed) return false;
-+        return this.autoDispatchPaused || !!this.session.compactionPause;
++        return this.autoDispatchPaused || this.session._hostAwaitingUser === true;
 +    }
 +    // The only capacity exception: reusing the slot of the entity being recovered. New entities,
 +    // other sources, cross-mode moves and busy controllers keep the ordinary rule.
@@ -3021,13 +2776,12 @@ index 0000000..4c79d78
 +            // A stop-held input can be retained by the aborted request after beginStop detached it.
 +            // Remove the late transport copy so only the controller record owns it.
 +            if (!record.committed && !record.consumed && record.state === "held") this.detach(record);
-+            // Percho: a host compaction pause must not turn the SDK's retained pending queue into
-+            // a second owner. Keep the uncommitted input here as held and block automatic dispatch
-+            // until the user explicitly recovers it or sends a new message. A host that is waiting
-+            // for the user's next message holds the same way: the SDK ends such a prepared run
++            // Percho: when the host is waiting for the user's next message (user stopped / awaiting
++            // user), keep the uncommitted input here as held and block automatic dispatch until the
++            // user explicitly recovers it or sends a new message. The SDK ends such a prepared run
 +            // without committing, so leaving the record queued would re-kick it forever.
-+            const hostHold = !record.committed && !record.consumed
-+                ? this.session.compactionPause ?? (this.session._hostAwaitingUser === true ? { reason: "awaiting-user" } : null)
++            const hostHold = !record.committed && !record.consumed && this.session._hostAwaitingUser === true
++                ? { reason: "awaiting-user" }
 +                : null;
 +            if (hostHold) {
 +                this.detach(record);
@@ -3730,14 +3484,14 @@ index 2041fff..57bda18 100644
          }
          this.changed();
 diff --git a/node_modules/@earendil-works/pi-coding-agent/dist/index.d.ts b/node_modules/@earendil-works/pi-coding-agent/dist/index.d.ts
-index d597472..eaaed37 100644
+index d597472..0a13355 100644
 --- a/node_modules/@earendil-works/pi-coding-agent/dist/index.d.ts
 +++ b/node_modules/@earendil-works/pi-coding-agent/dist/index.d.ts
 @@ -1,14 +1,15 @@
  export { type Args, parseArgs } from "./cli/args.ts";
  export { CONFIG_DIR_NAME, getAgentDir, getDocsPath, getExamplesPath, getPackageDir, getReadmePath, VERSION, } from "./config.ts";
 -export { AgentSession, type AgentSessionConfig, type AgentSessionEvent, type AgentSessionEventListener, type ModelCycleResult, type ParsedSkillBlock, type PromptOptions, parseSkillBlock, type SessionStats, } from "./core/agent-session.ts";
-+export { AgentSession, markRuntimeStreamFunction, type SessionIdleLease, type CompactionPause, type CompactionRequestPolicy, type AgentSessionConfig, type AgentSessionEvent, type AgentSessionEventListener, type ModelCycleResult, type ParsedSkillBlock, type PromptOptions, parseSkillBlock, type SessionStats, } from "./core/agent-session.ts";
++export { AgentSession, markRuntimeStreamFunction, type SessionIdleLease, type CompactionRequestPolicy, type AgentSessionConfig, type AgentSessionEvent, type AgentSessionEventListener, type ModelCycleResult, type ParsedSkillBlock, type PromptOptions, parseSkillBlock, type SessionStats, } from "./core/agent-session.ts";
 +export type { MessageControlHandle, MessageSubmitRequest, MessageAck, ControlSnapshot, ControlResult, MessagePayload, MessageControlUpdate, ChangePendingMessageRequest, PendingMessageRequest, ChangePendingMessageResult, RecoverPendingMessageResult, StopMessageControlResult, ControlIdentity, ControlledItem, MessageMode, ControlPhase } from "./core/message-control.ts";
  export { readStoredCredential } from "./core/auth-storage.ts";
  export type { CacheWarmingDecision, CacheWarmingStatus } from "./core/cache-warmer.ts";

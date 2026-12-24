@@ -13,7 +13,6 @@ import type {
 import { createAssistantMessageEventStream } from "@earendil-works/pi-ai";
 import type {
 	AgentSession,
-	CompactionPause,
 	CompactionRequestPolicy,
 	ExtensionFactory,
 	LoadExtensionsResult,
@@ -135,49 +134,27 @@ export function withTimeout<T>(promise: Promise<T>, ms: number, label: string): 
 	});
 }
 
-export type HostPauseStatus = CompactionPause["reason"];
-export type HostResultStatus = HostPauseStatus | "success" | "cancelled";
-
-export interface HostResultRecord {
-	status: HostResultStatus;
-	errorMessage?: string;
-	tokens?: number;
-	contextWindow?: number;
-	thresholdTokens?: number;
-}
-
 export interface HostPolicyOptions {
 	enabled?: boolean;
 	/** 与主会话宿主策略一致的默认线：80% 与 reserve 取较小值。 */
 	thresholdPct?: number;
-	/** success/cancelled 不暂停，其余结果默认 paused。 */
-	pauseOn?: readonly HostPauseStatus[];
-	onResult?: (result: HostResultRecord) => void;
 }
 
 export interface HostPolicyFixture {
 	policy: CompactionRequestPolicy;
-	calls: HostResultRecord[];
+	calls: unknown[];
 	setEnabled(value: boolean): void;
 	setThresholdPct(value: number): void;
 }
 
-const DEFAULT_HOST_PAUSE: readonly HostPauseStatus[] = [
-	"failed",
-	"still-over-threshold",
-	"nothing-to-compact",
-	"context-changed",
-];
-
 /**
  * 真实宿主策略（主会话 request-policy 的同形 fixture）：经公开 `setCompactionPolicy` 安装，
- * 不替换 SDK 的阈值/压缩入口。成功后恢复、失败类结果暂停，由 SDK 在下一请求前触发。
+ * 不替换 SDK 的阈值/压缩入口。仅保留 enabled/evaluate（SDK 1.10 原生压缩）。
  */
 export function installHostPolicy(session: AgentSession, options: HostPolicyOptions = {}): HostPolicyFixture {
 	let enabled = options.enabled ?? true;
 	let thresholdPct = options.thresholdPct ?? 80;
-	const pauseOn = new Set(options.pauseOn ?? DEFAULT_HOST_PAUSE);
-	const calls: HostResultRecord[] = [];
+	const calls: unknown[] = [];
 	const policy: CompactionRequestPolicy = {
 		enabled: () => enabled,
 		evaluate: ({ tokens, contextWindow, settings }) => {
@@ -190,14 +167,6 @@ export function installHostPolicy(session: AgentSession, options: HostPolicyOpti
 			);
 			return { trigger: tokens >= thresholdTokens, thresholdTokens };
 		},
-		onResult: (result) => {
-			const record = { ...result } as HostResultRecord;
-			calls.push(record);
-			options.onResult?.(record);
-			if (!pauseOn.has(record.status as HostPauseStatus)) return null;
-			return { reason: record.status as HostPauseStatus, ...result };
-		},
-		retry: { enabled: false, maxRetries: 0, baseDelayMs: 0 },
 	};
 	session.setCompactionPolicy(policy);
 	return {

@@ -429,67 +429,8 @@ describe("managed retry (real failure entry)", () => {
 	});
 
 	/**
-	 * 真实宿主压缩失败形成的 `compactionPause` 是暂停态：重试必须拒绝，不得再发模型请求。
-	 * 失败结果由重试自身越阈值的回复触发（真实 post-run 压缩），不是手改私有标志。
+	 * 真实宿主压缩失败后的重试：不写暂停态，重试仍按 SDK 原生失败处理。
 	 */
-	it("[§6.5 retry-host-pause] a real host compaction pause rejects retry and keeps held items held", async () => {
-		const { fixture, ref } = await retryFixture({ compaction: true, history: pausedHistory });
-		const host = installHostPolicy(fixture.session);
-		const control = requireControl(fixture.session);
-		let modelCalls = 0;
-		let summaryCalls = 0;
-		fixture.session.agent.streamFunction = async (_model, context) => {
-			fixture.requests.push(structuredClone(context.messages));
-			if (isSummaryRequest(context)) {
-				summaryCalls++;
-				throw new Error("summary boom");
-			}
-			modelCalls++;
-			return response(textTurn("should not run", 100, MODEL_20K));
-		};
-		// 真实托管输入：pre-run 宿主压缩失败 → 宿主暂停，输入保持 held。
-		expect(
-			await control.submit({
-				...identity(fixture.session, control),
-				requestId: "pause-held",
-				mode: "queue",
-				payload: { text: "pause-held" },
-			}),
-		).toMatchObject({ ok: true, value: { disposition: "started" } });
-		await waitForCondition(
-			() => fixture.session.compactionPause?.reason === "failed",
-			5_000,
-			"real host compaction pause",
-		);
-		await waitForCondition(
-			() =>
-				control.getSnapshot().items.some((item) => item.messageId === "pause-held" && item.state === "held"),
-			5_000,
-			"held item after host compaction failure",
-		);
-		await control.waitForIdle();
-		expect(summaryCalls).toBe(1);
-		expect(host.calls.map((call) => call.status)).toContain("failed");
-		expect(modelCalls).toBe(0);
-		expect(countUserText(fixture.session, "pause-held")).toBe(0);
-		const paused = control.getSnapshot();
-		expect(paused).toMatchObject({
-			autoDispatchPaused: true,
-			items: [expect.objectContaining({ messageId: "pause-held", state: "held" })],
-		});
-
-		// 宿主压缩暂停下重试不启动；held 身份与暂停状态不被拒绝过程改动。
-		await expect(fixture.session.retryLastFailedTurn(ref)).rejects.toThrow(/busy|paused/i);
-		expect(modelCalls).toBe(0);
-		expect(fixture.session.compactionPause?.reason).toBe("failed");
-		const afterReject = control.getSnapshot();
-		expect(afterReject.revision).toBe(paused.revision);
-		expect(afterReject).toMatchObject({
-			autoDispatchPaused: true,
-			items: [expect.objectContaining({ messageId: "pause-held", state: "held" })],
-		});
-	}, 20_000);
-
 	it("[§6.5 retry-dispose] disposing during an in-flight retry commits nothing late", async () => {
 		const { fixture, ref } = await retryFixture();
 		const control = requireControl(fixture.session);

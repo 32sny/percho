@@ -4,6 +4,7 @@ import { composerDocumentText, readComposerDocument } from "../composer-document
 import { buildStreamGuardUiError, type UiError } from "../errors";
 import { modelGenerationStats } from "../model-generation";
 import type { ImageInput, SessionEvent } from "../session";
+import { readLegacyCompactionPause } from "../session";
 import { parseExpandedSkillInvocation } from "../skill-invocation";
 import { extractSubagentRuns, SUBAGENT_MAX_CONCURRENCY } from "../subagent";
 import {
@@ -841,20 +842,21 @@ export function reduceEvent(state: SessionTranscriptState, event: SessionEvent):
 		case "queue_update":
 			// SDK 整组下发（steering 桌面端不用）；投递/清空都由 SDK 侧触发后推新数组
 			return { ...state, followUpQueue: [...event.followUp] };
-		case "compaction_pause":
-			// 暂停 = 本轮已停下：除了记录暂停态，还要清掉忙碌与重试投影。
-			// 否则输入区会一直显示「运行中/压缩中」，而暂停恰恰要求用户发新消息才能解锁。
+		case "compaction_pause": {
+			// 仅旧事件：暂停 = 本轮已停下，除记录暂停态外还要清掉忙碌与重试投影。
 			// 不动 `control`：它是投递快照的另一条来源，由 message_control_update 自己维护。
-			return event.pause
+			const pause = readLegacyCompactionPause(event.pause);
+			return pause
 				? {
 						...state,
-						compactionPause: event.pause,
+						compactionPause: pause,
 						compacting: false,
 						phase: "idle",
 						agentActive: false,
 						retrying: null,
 					}
 				: { ...state, compactionPause: null };
+		}
 		case "compaction_start": {
 			const pending: UIMessage = {
 				kind: "system",

@@ -176,7 +176,18 @@ export async function workflow(
 			const messages = (entry.session.messages as ReadonlyArray<{ role: string; content?: unknown }>).map(
 				(message) => ({ kind: message.role, text: textOf(message.content) }),
 			);
-			return { meta, transcript: { messages } };
+			return {
+				meta,
+				transcript: {
+					messages,
+					pendingMessages: [],
+					compactionPause: null,
+					phase: entry.session.isStreaming ? "streaming" : "idle",
+					agentActive: entry.session.isStreaming,
+					streaming: entry.session.isStreaming,
+					compacting: entry.session.isCompacting,
+				},
+			};
 		};
 		Object.assign(backend, {
 			getSessionBaseline: baselineOf,
@@ -186,6 +197,8 @@ export async function workflow(
 					.map((entry) => ({
 						meta: baselineOf(entry.session.sessionId).meta,
 						streaming: entry.session.isStreaming,
+						compacting: entry.session.isCompacting,
+						pendingMessages: [],
 					})),
 			shutdown: () => backend.dispose(),
 		});

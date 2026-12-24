@@ -35,7 +35,6 @@ import { selectTranscript, useTranscriptStore } from "../../stores/transcript";
 import { useUiPreferencesStore } from "../../stores/ui-preferences";
 import { SessionViewContext } from "../ui/DeferredDetails";
 import { CenterOrb } from "./CenterOrb";
-import { CompactionPauseNote } from "./CompactionPauseNote";
 import { HistoryImageRootProvider } from "./history-image/history-image-root";
 import { thumbnailService } from "./history-image/history-image-service";
 import { MessageItem } from "./MessageItem";
@@ -766,7 +765,6 @@ export function MessageList() {
 							/>
 						)}
 						{transcript.retrying && <RetryNote info={transcript.retrying} />}
-						{transcript.compactionPause && <CompactionPauseNote pause={transcript.compactionPause} />}
 					</HistoryImageRootProvider>
 				</div>
 			</div>

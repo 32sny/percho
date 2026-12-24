@@ -1,9 +1,4 @@
-import type {
-	CompactionPause,
-	AgentSessionEvent as PiAgentSessionEvent,
-} from "@earendil-works/pi-coding-agent";
-
-export type { CompactionPause };
+import type { AgentSessionEvent as PiAgentSessionEvent } from "@earendil-works/pi-coding-agent";
 
 import type { AskUserReceipt } from "./ask-user";
 import type { ComposerDocument } from "./composer-document";
@@ -157,12 +152,6 @@ export interface SessionMeta {
 	active: boolean;
 	/** 只读会话（subagent 产物检视，spec §8.1）：禁用输入/fork/撤回/模型切换 */
 	readOnly?: boolean;
-	/**
-	 * 当前压缩暂停态（仅活跃会话由 `registry.toMeta` 填写；历史会话为 undefined）。
-	 * 用途：打开/重载会话时恢复暂停提示（`compaction_pause` 事件已过去的场景）；
-	 * 之后的实时变化仍由事件驱动，以事件为准。
-	 */
-	compactionPause?: CompactionPause | null;
 	/** 消息条数（用于历史列表展示） */
 	messageCount: number;
 	/** 创建时间（unix 毫秒） */
@@ -670,6 +659,38 @@ export interface SubagentBackgroundUpdateEvent {
 
 /** pi 事件 + Percho UI 事件，跨 IPC 统一转发。 */
 export type { PiAgentSessionEvent as AgentSessionEvent };
+
+/** 仅供读取旧会话快照和诊断回放；现行 SDK 不产生暂停。 */
+export interface LegacyCompactionPause {
+	reason: "failed" | "still-over-threshold" | "nothing-to-compact" | "context-changed";
+	errorMessage?: string;
+	tokens?: number;
+	contextWindow?: number;
+	thresholdTokens?: number;
+}
+
+/** 旧快照和事件可能省略字段、写 null，或只留下空对象。 */
+export function readLegacyCompactionPause(value: unknown): LegacyCompactionPause | null {
+	if (!value || typeof value !== "object" || !("reason" in value)) return null;
+	switch (value.reason) {
+		case "failed":
+		case "still-over-threshold":
+		case "nothing-to-compact":
+		case "context-changed": {
+			const pause: LegacyCompactionPause = { reason: value.reason };
+			if ("errorMessage" in value && typeof value.errorMessage === "string")
+				pause.errorMessage = value.errorMessage;
+			for (const key of ["tokens", "contextWindow", "thresholdTokens"] as const) {
+				const amount = (value as Record<string, unknown>)[key];
+				if (typeof amount === "number" && Number.isFinite(amount)) pause[key] = amount;
+			}
+			return pause;
+		}
+		default:
+			return null;
+	}
+}
+
 export type SessionEvent =
 	| (Exclude<PiAgentSessionEvent, { type: "turn_end" }> & { controlMessageId?: string })
 	| (Extract<PiAgentSessionEvent, { type: "turn_end" }> & {
@@ -679,6 +700,7 @@ export type SessionEvent =
 	| SubagentMutexEvent
 	| StreamGuardTrippedEvent
 	| MessageControlUpdateEvent
+	| { type: "compaction_pause"; pause?: LegacyCompactionPause | null }
 	| SubagentBackgroundUpdateEvent;
 
 /** 渲染进程收到的统一事件包络 */
