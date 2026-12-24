@@ -1,12 +1,14 @@
 ---
 类型: 实施方案
-状态: 待实施
+状态: 已废弃（2026-12-24 跟随上游 d10ee09 回退 m7）
 创建: 2026-12-10
-更新: 2026-12-10
+更新: 2026-12-24
 适用: m7 压缩 host 策略簇嫁接（上游 4cda980 / 6fb7fc9 / 1145c7a）
 ---
 
-# m7 压缩 host 策略簇嫁接方案
+# m7 压缩 host 策略簇嫁接方案（已废弃）
+
+> **废弃说明（2026-12-24）**：上游 2026-12-01 的 `d10ee09` 已回退这套设计（恢复 SDK 原生压缩）；本方 D2 评估后于 2026-12-24 选择跟随回退：删除暂停状态机 / `CompactionPauseNote` / `onResult` / `describeError` / `retry` / `session_before_compact` 有界 hook，SDK 补丁只保留自研 `message-control`。本文仅作历史记录，勿再按此实施；回退详情见 `docs/PLAN-upstream-sync-r2-sdk-1.10.md` D2 更新。
 
 > 上游同步清单（`docs/PLAN-upstream-sync-inventory.md`）§1 立项移植三条的落地设计。
 > 本文所有判断均来自 2026-12-10 的实证核验（`git show` / `diff` 同源比对 / 实装包接口 grep），不含推测。

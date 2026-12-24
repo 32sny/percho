@@ -42,7 +42,7 @@
 - 普通请求与自动摘要均默认最多额外重试 5 次，按 2/4/8/16/32 秒指数退避；显式 SDK retry 配置优先，不外套整次压缩重试。
 - 蒸发与压缩护栏各自拥有配置与纯函数核心；调参使用 `scripts/replay-evaporation.mts` / `replay-compaction-bound.mts`，不要复制一份近似线上算法来证明线上正确。
 
-- **1.10.0 升级备注（2026-12-23）**：SDK 升至 `@earendil-works/pi-ai@1.10.0` / `pi-coding-agent@1.10.0` / `pi-mcp@1.10.0`；两份 1.10.0 补丁为「上游 1.10.0 官方补丁为底 + 重放本方 message-control / `_hostPause` 压缩策略 / `retryLastFailedTurn` / `tryAcquireIdleLease`」。本次**保留**本方 m7 压缩暂停策略（D2 暂不跟随上游 `d10ee09` 回退）；上游 1.10.0 原生已有 `agent_before_settle` 边界守卫；`setModel(..., { preserveThinkingLevel })` 已随补丁带入。
+- **1.10.0 升级备注（2026-12-23，2026-12-24 回退 m7）**：SDK 升至 `@earendil-works/pi-ai@1.10.0` / `pi-coding-agent@1.10.0` / `pi-mcp@1.10.0`；两份 1.10.0 补丁为「上游 1.10.0 官方补丁为底 + 重放本方 message-control / `retryLastFailedTurn` / `tryAcquireIdleLease`」。**2026-12-24 D2 评估后已跟随上游 `d10ee09` 回退 m7 压缩暂停策略**：恢复 SDK 原生压缩，`CompactionRequestPolicy` 只保留 `enabled` / `evaluate` / `normalizeMessage`（无 `onResult` / `describeError` / `retry`，无 `compaction_pause` 事件），删除 `CompactionPauseNote`，`LegacyCompactionPause` / `readLegacyCompactionPause` 仅用于旧会话快照兼容；`compaction-guard` 取上游版本（无 `session_before_compact` 有界 hook）。上游 1.10.0 原生已有 `agent_before_settle` 边界守卫；`setModel(..., { preserveThinkingLevel })` 已随补丁带入。
 
 - `setModel(model, { preserveThinkingLevel })`（1.10.0 补丁提供）保留当前思考档位；`pi-backend.ts` 用 `modelSettingWrites` 串行化模型/思考档位写入，并返回 `{ thinkingLevel }` 供 renderer store 同步实际档位。
 
@@ -67,7 +67,7 @@ Percho 继续使用 SDK 1.10.0 的 `createMcpExtension`、`createCodemodeExtensi
 
 1. 核对依赖实际解析版本：`PI_PACKAGE_DIR` 可影响 SDK 导出的 VERSION，不能据它判断 node_modules 的版本；参考 `scripts/smoke-sdk.mts` 的 `import.meta.resolve` 检查。
 2. 阅读目标版本类型与实现，重点核对扩展生命周期、工具优先级、上下文/压缩形状和持久化时机；typecheck 通过不代表行为未变。
-3. 核对 `patches/`：当前 SDK 1.10.0 补丁（`patches/@earendil-works+pi-coding-agent+1.10.0.patch`、`patches/@earendil-works+pi-agent-core+1.10.0.patch`）提供 `retryLastFailedTurn`、`tryAcquireIdleLease`、`setCompactionPolicy`（含 m7 扩展字段 `describeError` / `onResult` / `retry`）、`enableMessageControl`、`setModel(..., { preserveThinkingLevel })` 与 `core/sdk.js` 上下文不克隆优化。升级先查官方是否已有等价入口，再评估补丁，不能悄悄丢掉能力。
+3. 核对 `patches/`：当前 SDK 1.10.0 补丁（`patches/@earendil-works+pi-coding-agent+1.10.0.patch`、`patches/@earendil-works+pi-agent-core+1.10.0.patch`）提供 `retryLastFailedTurn`、`tryAcquireIdleLease`、`setCompactionPolicy`（`enabled` / `evaluate` / `normalizeMessage`）、`enableMessageControl`、`setModel(..., { preserveThinkingLevel })` 与 `core/sdk.js` 上下文不克隆优化。升级先查官方是否已有等价入口，再评估补丁，不能悄悄丢掉能力。
 4. 手动重试复用 SDK 原恢复生命周期，不重发用户任务，也不只调用底层 continue；验证失败响应身份、busy 状态与 live/replay 的定位一致性。
 5. 跑 `smoke-sdk.mts`（升级后按实际版本更新口径）、全量 typecheck/test，以及相关专项冒烟；含真实网络/凭证的脚本先读文件头，不自动拿用户凭证执行。
 6. 构建并核对随包 SDK 资源、preload 与原生依赖，见 [构建发布](build-release.md)。

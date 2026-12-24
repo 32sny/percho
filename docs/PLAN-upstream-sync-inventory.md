@@ -179,8 +179,7 @@
 上游在 11-30 试过把请求前压缩策略回退成 SDK 原生（移除暂停原因、摘要预算、失败冻结）。当时记录称「没有合入 `upstream/main`」，**该判断已过时**：
 
 - 上游 `upstream/main` 的 **`d10ee09`**（2026-12-01，PR #204）已完成同样的回退：`request-policy.ts` 只保留 `enabled` / `evaluate` / `normalizeMessage`，`CompactionPauseNote.tsx` 已删除；`d10ee09` 与 `ec9280d` 此前未登记进本清单，已在 `PLAN-upstream-sync-r2-sdk-1.10.md` 附录补登。
-- 本方 SDK 1.10.0 升级（2026-12-23）**仍保留 m7 压缩暂停策略**（D2：待升级后单独评估是否跟随上游回退）；SDK 补丁中 `CompactionPause` / `compaction_pause` / `describeError` / `onResult` / `retry` 字段均保留。
-- 后续若决定跟随上游回退，参见 `docs/PLAN-upstream-sync-r2-sdk-1.10.md` 附录「保留本方」与「后续待评估」项。
+- 本方 SDK 1.10.0 升级（2026-12-23）曾保留 m7 压缩暂停策略；**2026-12-24 D2 评估后已跟随上游 `d10ee09` 完全回退**：SDK 补丁不再含 `CompactionPause` / `compaction_pause` / `describeError` / `onResult` / `retry` / `_hostPause`（与上游 1.10.0 补丁的差异只剩自研 `message-control`）；`compaction-guard` 取上游版本（无 `session_before_compact` 有界 hook）；`CompactionPauseNote.tsx` 已删除；`LegacyCompactionPause` / `readLegacyCompactionPause` 仅用于旧快照/旧事件兼容；本方保留的 context evaporation 独立功能未动。
 
 ## 8. 上游 `83f4282..d7558f1` 与历史补记裁决（2026-12-23，SDK 1.10.0 升级轮）
 
@@ -196,4 +195,4 @@
 | 放弃或不适用 | 13 | 上游 SDK 升级提交、SSH/CI/桌宠/品牌等不适用项 |
 | 历史漏记 / 空窗补记 | 8 | `d10ee09`、`ec9280d`、`cf6240e`、`bf88b13`、`2a3b6e0`、`942ed26`、`f32cdc1`、`7e198a9`（任务通知） |
 
-> 注：`d10ee09` 与 `ec9280d` 本次补登记；`6b9ef17` 已补入低优先/待排期；`f8f3b67` 拆分处置（SSH 按环境隔离不适用，本地 Skills/MCP 独立启停需求保留待排期）。
+> 注：`d10ee09` 与 `ec9280d` 本次补登记；`6b9ef17` 已补入低优先/待排期；`f8f3b67` 拆分处置（SSH 按环境隔离不适用，本地 Skills/MCP 独立启停需求保留待排期）。`d10ee09` 已于 2026-12-24 跟随回退（m7 移除、SDK 原生压缩恢复）。
