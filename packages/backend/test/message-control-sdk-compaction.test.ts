@@ -667,6 +667,45 @@ describe("host request policy and message control (P1-6-S3)", () => {
 		expect(atStart).toEqual({ pause: null, paused: false });
 	});
 
+	it("[§6.5 host-protected-pending] request-time compaction keeps the admitted pending input out of the summary", async () => {
+		const fixture = await sdkFixture({
+			model: MODEL_20K,
+			history: compactionHistory,
+			settings: COMPACTION_SETTINGS,
+			noDefaultStream: true,
+		});
+		installHostPolicy(fixture.session);
+		const entered = gate(),
+			release = gate();
+		installSummaryStream(
+			fixture.session,
+			fixture.requests,
+			{ entered, release },
+			{ onModelCall: () => textTurn("done", 100, MODEL_20K) },
+		);
+		const control = requireControl(fixture.session);
+
+		expect(await submit(fixture.session, control, "host-protected")).toMatchObject({ ok: true });
+		await withTimeout(entered.promise, 5_000, "host threshold summary gate");
+		release.resolve();
+		await control.waitForIdle();
+
+		const branch = fixture.session.sessionManager.getBranch();
+		const pendingIndex = branch.findIndex(
+			(entry) =>
+				entry.type === "message" &&
+				entry.message.role === "user" &&
+				messageText(entry.message.content).includes("host-protected"),
+		);
+		const compactionEntry = branch.find((entry) => entry.type === "compaction");
+		const keptIndex = branch.findIndex((entry) => entry.id === compactionEntry?.firstKeptEntryId);
+		expect(pendingIndex).toBeGreaterThanOrEqual(0);
+		expect(compactionEntry).toBeDefined();
+		// 刚受理、尚未发送的输入必须保留在压缩切点之后，不被摘要吞掉
+		expect(keptIndex).toBeGreaterThanOrEqual(0);
+		expect(keptIndex).toBeLessThanOrEqual(pendingIndex);
+	});
+
 	it("[§6.5 host-manual-policy] manual compaction ignores the host request policy and still rejects all modes", async () => {
 		const fixture = await sdkFixture({
 			model: MODEL_20K,
