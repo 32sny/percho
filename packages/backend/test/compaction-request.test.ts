@@ -957,7 +957,13 @@ describe("request boundary compaction", () => {
 		const f = await fixture({ usage: 100 });
 		f.setNormal(async () => answer("complete", 210_000));
 		await f.session.prompt("continue");
-		expect(f.requests.map((r) => r.summary)).toEqual([false, true]);
+		const diagnostics = `parts=${JSON.stringify(requestParts(f.requests))} events=${JSON.stringify(
+			f.events.filter((e) => /compaction|auto_retry/.test(e.type)).map((e) => e.type),
+		)}`;
+		expect(
+			f.requests.map((r) => r.summary),
+			diagnostics,
+		).toEqual([false, true]);
 		expectNoLegacyPause(f.events);
 	});
 
