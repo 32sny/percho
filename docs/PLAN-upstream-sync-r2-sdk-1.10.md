@@ -9,7 +9,7 @@
 # 上游同步第二轮 + SDK 1.10.0：先升 SDK 基线，再落小修批，四个大特性各自立项
 
 > **创建日期**：2026-12-23
-> **状态**：阶段 0–5 已执行（2026-12-23，待 Git 收口）；未完成子项见 1.7（未做删 node_modules 重装复跑）、1.8（MCP 内嵌参数未实机验证）、2.4（未逐条对照上游兼容测试）
+> **状态**：阶段 0–5 已执行（2026-12-23）；遗留验证子项 1.7 / 1.8 / 2.4 已于 2026-12-24 补齐（见各勾选注记）
 > **关联版本**：本方 `main` @ `7ac381b`（0.7.13，SDK 1.7.0）；上游 `main` @ `d7558f1`（2026-12-22，SDK 1.10.0）
 > **任务真源**：用户 2026-12-23 对话指令「看看源作者更新了什么、还有哪些没对齐、要不要升 SDK 1.10.0」；上一轮真源 `docs/PLAN-upstream-sync-inventory.md`
 
@@ -263,15 +263,15 @@ npm run lint
 - [x] 1.4 重放 `CompactionRequestPolicy` 三个扩展字段及调用点
 - [x] 1.5 应用 `thinking-orbs` 补丁，失败则重新生成（已应用，干跑确认已生效）
 - [x] 1.6 `patch-package` 显式包名生成两份 1.10.0 补丁，删除旧的 1.7.0 补丁文件
-- [ ] 1.7 删 `node_modules` 重装，确认两份补丁可幂等应用；`npm run typecheck` 零错（typecheck 零错已完成；两份 1.10.0 补丁逆向干跑干净，但未做删 `node_modules` + `npm ci` 的完整重装复跑）
-- [ ] 1.8 核对 Windows 下 MCP 启动：SDK 1.8.0 起 `command` 不再自动拆分内嵌参数，用一条带内嵌参数的现有配置验证能否启动，失败则记录并提出配置修正提示（未做）
+- [x] 1.7 删 `node_modules` 重装，确认两份补丁可幂等应用；`npm run typecheck` 零错（2026-12-24 实跑：`rm -rf node_modules && npm ci` 24s 完成，`postinstall` 自动应用 3 份补丁；SDK 1.10.0 与 `retryLastFailedTurn` / `tryAcquireIdleLease` / `setCompactionPolicy` / `enableMessageControl` / `compactionPause` / `message-control.js` 均就位；三包 typecheck 0 错、`smoke-sdk` 通过）
+- [x] 1.8 核对 Windows 下 MCP 启动（2026-12-24 实机验证 `.local/tmp/mcp-embedded-args/verify.mjs`）：`command`+`args` 拆分配置 PASS（连上并列出工具）；`command` 内嵌参数（引号/不加引号）均 FAIL（`MCP connection closed`，SDK 1.10.0 `StdioTransport` 直接 `crossSpawn(command, args)` 不拆分）。已在 `packages/backend/src/mcp/config-validation.ts` 增加校验错误：`command` 带空白且非完整引号路径/非真实文件时提示把参数拆到 `args`（Windows 上 `npx`/`pnpm` 用 `cmd` + `["/c", ...]`），并在 `mcp-config.test.ts` 加回归；用户现有 `~/.pi/agent/mcp.json` 已使用 `cmd /c npx ...` 写法不受影响
 
 ### 阶段 2　基底验收与分片
 
 - [x] 2.1 改 `scripts/smoke-sdk.mts` 版本口径并运行通过
 - [x] 2.2 backend 冷启动：创建会话、发送、收流式增量与完成事件、历史回放一致
 - [x] 2.3 S2 取消结算、S3 双暂停、S4 重试恢复通过
-- [ ] 2.4 对照上游 1.9.0 / 1.10.0 的兼容测试改动，补本方适用的断言（已随阶段 4 补齐 `6c42dbb` 与 `3.3` 断言；未逐条对照上游 1.9.0/1.10.0 测试改动）
+- [x] 2.4 对照上游 1.9.0 / 1.10.0 的兼容测试改动，补本方适用的断言（2026-12-24 已移植并全绿：`compaction-request-core.test.ts` 上游 1.10.0 版 11 项；`sdk-upgrade-compat.test.ts` 补 1.9.0 新增会话目录归属测试与 1.10.0 强化断言；`sdk-model-diagnostics.test.ts` 改用 1.10.0 的旧 Radius balanced 回退测试；新增 `sdk-model-selection-compat.test.ts`（1.10.0）与 `packages/desktop/test/sdk-session-export-compat.test.ts`（1.10.0）。未移植的大体量新测试（mcp-pending/reconnect/stdio-startup、native-compaction、session-archive 等）依赖上游新架构（待处理 MCP 边界/SSH/会话归档），本方不适用。另在 `helpers/subagent-workflow.ts` 置空 `PI_PACKAGE_DIR`：在 Percho 自带的代理终端里该变量指向已安装应用的旧 `pi-package`，会让 SDK 导出模板读到旧版并误报统计差异）
 
 ### 阶段 3　压缩暂停实机复验
 

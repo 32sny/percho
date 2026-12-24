@@ -97,6 +97,9 @@ export async function workflow(
 	await mkdir(agentDir);
 	vi.stubEnv("HOME", root);
 	vi.stubEnv("PI_CODING_AGENT_DIR", agentDir);
+	// 在 Percho 桌面端自带的终端/代理里运行时，外部环境可能注入指向已安装应用的 PI_PACKAGE_DIR，
+	// 会让 SDK 读旧版模板/主题而不是 node_modules；置空以回到正常的 findNodePackageDir 行为。
+	vi.stubEnv("PI_PACKAGE_DIR", "");
 	await writeFile(
 		join(agentDir, "settings.json"),
 		JSON.stringify({

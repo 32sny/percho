@@ -48,6 +48,8 @@
 
 ## MCP 运行态与 Code Mode（1.5.1 引入，1.10.0 沿用）
 
+> **1.8.0+ `command` 不再自动拆分内嵌参数**：stdio MCP 的 `command` 会被 `crossSpawn(command, args)` 直接当作可执行文件名。带空白的命令（如 `"node server.mjs"`）在 Windows 上启动失败（实机验证 `MCP connection closed`）。配置必须把参数拆到 `args`，`npx`/`pnpm` 等 `.cmd` 需写 `command: "cmd"` + `args: ["/c", "npx", ...]`。后端 `mcp/config-validation.ts` 已对 `command` 内嵌参数给出校验错误提示。
+
 Percho 继续使用 SDK 1.10.0 的 `createMcpExtension`、`createCodemodeExtension` 与 `createToolSearchExtension`；它们负责发现和实际调用，宿主只做配置、权限、状态投影与 UI。后端依赖精确锁定 `@earendil-works/pi-mcp@1.10.0`，避免安装树意外漂移。
 
 - SDK MCP observer 通过 `onStatus` 推送 `starting` / `running` / `closed` 快照，细化每台 server 的 `connecting`、`connected`、`failed`、`disconnected`、`needs-auth` 等状态、工具清单和诊断。错误回调不得破坏连接生命周期，工具库存也不能替代连接状态。
