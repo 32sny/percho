@@ -1,6 +1,6 @@
 # pi SDK 集成
 
-适用于 SDK 接入、升级和生命周期/上下文问题。以下反直觉行为按当前钉住的 **1.7.0** 与配套补丁整理，升级时必须重核，不当作永久 API 保证。生产适配边界见 [架构](architecture.md)。
+适用于 SDK 接入、升级和生命周期/上下文问题。以下反直觉行为按当前钉住的 **1.10.0** 与配套补丁整理，升级时必须重核，不当作永久 API 保证。生产适配边界见 [架构](architecture.md)。
 
 ## 接入与资源所有权
 
@@ -42,16 +42,20 @@
 - 普通请求与自动摘要均默认最多额外重试 5 次，按 2/4/8/16/32 秒指数退避；显式 SDK retry 配置优先，不外套整次压缩重试。
 - 蒸发与压缩护栏各自拥有配置与纯函数核心；调参使用 `scripts/replay-evaporation.mts` / `replay-compaction-bound.mts`，不要复制一份近似线上算法来证明线上正确。
 
-## MCP 运行态与 Code Mode（1.5.1 本地适配）
+- **1.10.0 升级备注（2026-12-23）**：SDK 升至 `@earendil-works/pi-ai@1.10.0` / `pi-coding-agent@1.10.0` / `pi-mcp@1.10.0`；两份 1.10.0 补丁为「上游 1.10.0 官方补丁为底 + 重放本方 message-control / `_hostPause` 压缩策略 / `retryLastFailedTurn` / `tryAcquireIdleLease`」。本次**保留**本方 m7 压缩暂停策略（D2 暂不跟随上游 `d10ee09` 回退）；上游 1.10.0 原生已有 `agent_before_settle` 边界守卫；`setModel(..., { preserveThinkingLevel })` 已随补丁带入。
 
-Percho 继续使用 SDK 1.5.1 的 `createMcpExtension`、`createCodemodeExtension` 与 `createToolSearchExtension`；它们负责发现和实际调用，宿主只做配置、权限、状态投影与 UI。后端依赖精确锁定 `@earendil-works/pi-mcp@1.5.1`，避免安装树意外漂移。
+- `setModel(model, { preserveThinkingLevel })`（1.10.0 补丁提供）保留当前思考档位；`pi-backend.ts` 用 `modelSettingWrites` 串行化模型/思考档位写入，并返回 `{ thinkingLevel }` 供 renderer store 同步实际档位。
+
+## MCP 运行态与 Code Mode（1.5.1 引入，1.10.0 沿用）
+
+Percho 继续使用 SDK 1.10.0 的 `createMcpExtension`、`createCodemodeExtension` 与 `createToolSearchExtension`；它们负责发现和实际调用，宿主只做配置、权限、状态投影与 UI。后端依赖精确锁定 `@earendil-works/pi-mcp@1.10.0`，避免安装树意外漂移。
 
 - SDK MCP observer 通过 `onStatus` 推送 `starting` / `running` / `closed` 快照，细化每台 server 的 `connecting`、`connected`、`failed`、`disconnected`、`needs-auth` 等状态、工具清单和诊断。错误回调不得破坏连接生命周期，工具库存也不能替代连接状态。
 - `McpRuntimeStore` 按每次 SDK 扩展装载的 owner 绑定一个 session 实例；完整事件带 `epoch + revision + instances`，实例包含 `instanceId/sessionId/cwd`。关闭时撤销实例，忽略已失效 observer 的迟到快照。renderer 以配置文件来源路径和选定实例投影状态，不从 `mcp__...` 工具名猜 server 身份。
 - MCP 配置增删改/导入只原子写入配置，不重载或中断已有会话；成功后置 `restartRequired`，需要重启 Percho 生效。需要即时恢复某台连接时，调用 SDK 对所选实例执行原生 `/mcp reconnect <name>`；不发模型请求、不重载整会话。OAuth 登录同样走 SDK `/mcp login`。
 - MCP exposure 只接受 SDK 定义的 `deferred`、`codemode`、`direct`、`hidden`。非法旧值在面板保留并诊断，不静默保存为其他模式。
 - Code Mode 默认启用；其权限门默认 `allow`，因为它是代码执行容器，但执行脚本内每个实际工具仍各自通过原有权限规则和项目边界。`tool_search` 默认放行只允许搜索/激活工具声明，不等价于授权调用 MCP 或其他工具。用户可独立关闭 Code Mode 或启用独占模式；这两项配置不覆盖用户已有的默认工具选择。
-- SDK Patch 除原有 Percho 自研修改外，额外导出 MCP 状态快照与配置校验入口；`patches/@earendil-works+pi-coding-agent+1.5.1.patch` 是源码真源，node_modules 仅是 patch-package 生成结果。
+- SDK Patch 除原有 Percho 自研修改外，额外导出 MCP 状态快照与配置校验入口；`patches/@earendil-works+pi-coding-agent+1.10.0.patch` 是源码真源，node_modules 仅是 patch-package 生成结果。
 - **重开旧会话要补激活 `codemode`**：有转录记录的会话以转录里的工具集为准（`defaultTools` 只对内置工具生效），而 `codemode` 以 `defaultActive:false` 注册，所以旧会话完全拿不到它，独占模式（靠 `prepareLoadout` 隐藏其他声明）也跟着失效。后端在装配后调用 `ensureCodemodeActive()` 校正，不靠用户重选工具。
 - **`/mcp reconnect` 与 `/mcp login` 只在空闲会话执行**：忙碌时 `prompt()` 会把维护命令排进用户消息队列（污染可见历史）而调用方已报成功；后端先要求 `isIdle`，再取空闲租约确认没有并发切换。
 - **同名工具的可替换性**：内置扩展标 `replaceable`，第三方可顶掉 `tool_search` 等并注册同名工具。权限声明层必须同时核对名字与 `sourceInfo.path`（`builtin:` 前缀），只认名字等于让第三方工具跳过确认。
@@ -61,7 +65,7 @@ Percho 继续使用 SDK 1.5.1 的 `createMcpExtension`、`createCodemodeExtensio
 
 1. 核对依赖实际解析版本：`PI_PACKAGE_DIR` 可影响 SDK 导出的 VERSION，不能据它判断 node_modules 的版本；参考 `scripts/smoke-sdk.mts` 的 `import.meta.resolve` 检查。
 2. 阅读目标版本类型与实现，重点核对扩展生命周期、工具优先级、上下文/压缩形状和持久化时机；typecheck 通过不代表行为未变。
-3. 核对 `patches/`：当前 SDK 补丁提供 `retryLastFailedTurn`。升级先查官方是否已有等价入口，再评估补丁，不能悄悄丢掉能力。
+3. 核对 `patches/`：当前 SDK 1.10.0 补丁（`patches/@earendil-works+pi-coding-agent+1.10.0.patch`、`patches/@earendil-works+pi-agent-core+1.10.0.patch`）提供 `retryLastFailedTurn`、`tryAcquireIdleLease`、`setCompactionPolicy`（含 m7 扩展字段 `describeError` / `onResult` / `retry`）、`enableMessageControl`、`setModel(..., { preserveThinkingLevel })` 与 `core/sdk.js` 上下文不克隆优化。升级先查官方是否已有等价入口，再评估补丁，不能悄悄丢掉能力。
 4. 手动重试复用 SDK 原恢复生命周期，不重发用户任务，也不只调用底层 continue；验证失败响应身份、busy 状态与 live/replay 的定位一致性。
 5. 跑 `smoke-sdk.mts`（升级后按实际版本更新口径）、全量 typecheck/test，以及相关专项冒烟；含真实网络/凭证的脚本先读文件头，不自动拿用户凭证执行。
 6. 构建并核对随包 SDK 资源、preload 与原生依赖，见 [构建发布](build-release.md)。

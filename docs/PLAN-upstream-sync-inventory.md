@@ -174,8 +174,26 @@
 
 测试：`desktop/src/main/git-parse.test.ts` 新增 3 例（三种 shell 文案归一化、普通错误保留原文、无 stderr 回落）。
 
-### 关于 `049f0dc` 的记录（重要）
+### 关于 `049f0dc` 的记录（重要，2026-12-23 更正）
 
-上游在 11-30 试过把请求前压缩策略回退成 SDK 原生（移除暂停原因、摘要预算、失败冻结），但**没有合入 `upstream/main`**。
-fork 的 m7 跟随的是 `upstream/main`（`4cda980` + `6fb7fc9`），因此方向一致。
-若将来上游主线真的回退，需要重新评估 m7（见 `docs/PLAN-m7-compaction-host-policy.md`）。
+上游在 11-30 试过把请求前压缩策略回退成 SDK 原生（移除暂停原因、摘要预算、失败冻结）。当时记录称「没有合入 `upstream/main`」，**该判断已过时**：
+
+- 上游 `upstream/main` 的 **`d10ee09`**（2026-12-01，PR #204）已完成同样的回退：`request-policy.ts` 只保留 `enabled` / `evaluate` / `normalizeMessage`，`CompactionPauseNote.tsx` 已删除；`d10ee09` 与 `ec9280d` 此前未登记进本清单，已在 `PLAN-upstream-sync-r2-sdk-1.10.md` 附录补登。
+- 本方 SDK 1.10.0 升级（2026-12-23）**仍保留 m7 压缩暂停策略**（D2：待升级后单独评估是否跟随上游回退）；SDK 补丁中 `CompactionPause` / `compaction_pause` / `describeError` / `onResult` / `retry` 字段均保留。
+- 后续若决定跟随上游回退，参见 `docs/PLAN-upstream-sync-r2-sdk-1.10.md` 附录「保留本方」与「后续待评估」项。
+
+## 8. 上游 `83f4282..d7558f1` 与历史补记裁决（2026-12-23，SDK 1.10.0 升级轮）
+
+完整 45 条逐条裁决表（基线后 37 条 + 历史漏记/空窗期补记 8 条）见 `docs/PLAN-upstream-sync-r2-sdk-1.10.md` 附录；本节仅记录落点摘要：
+
+| 分区 | 数量 | 说明 |
+|---|---|---|
+| 已落地 | 3 | `7ff0783`（联网搜索凭据）、`df8ad70`（edit patch 保留 `--`/`++`）、`95e5d09`（渲染库移至 devDependencies） |
+| 采纳（阶段 4 小修批） | 6（+2 历史补记） | `6c42dbb`、`9fd67ea`、`76769c0`、`7bed319`、`de5b576`、`b58028d`；补记 `942ed26`、`f32cdc1` 一并落入阶段 4 |
+| 立项（各自细化方案） | 9 | 长期记忆、定时任务、`/goal`、媒体预览与 Windows 链接、待处理事项堆叠/UNC 确认 |
+| 保留本方 | 2 | `887005c`（模型思考档位编辑器）、`3297ae9`（Provider/SSH 相关主体） |
+| 低优先 / 待排期 | 4 | `70e8b95`、`027682e`、`6b9ef17`、`f8f3b67`（拆分：SSH 部分不适用，Skills/MCP 本地独立启停转待排期） |
+| 放弃或不适用 | 13 | 上游 SDK 升级提交、SSH/CI/桌宠/品牌等不适用项 |
+| 历史漏记 / 空窗补记 | 8 | `d10ee09`、`ec9280d`、`cf6240e`、`bf88b13`、`2a3b6e0`、`942ed26`、`f32cdc1`、`7e198a9`（任务通知） |
+
+> 注：`d10ee09` 与 `ec9280d` 本次补登记；`6b9ef17` 已补入低优先/待排期；`f8f3b67` 拆分处置（SSH 按环境隔离不适用，本地 Skills/MCP 独立启停需求保留待排期）。
