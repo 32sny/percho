@@ -2050,6 +2050,19 @@ code {
 	list-style: none;
 	transition: background 0.15s ease;
 }
+.error-note-wrapper {
+	position: relative;
+}
+.error-note-with-action summary {
+	padding-right: 44px;
+	line-height: max(14px, calc(20px * var(--fs-ui-scale, 1)));
+}
+.error-note-retry {
+	position: absolute;
+	top: calc(9px + max(14px, 20px * var(--fs-ui-scale, 1)) / 2);
+	right: 6px;
+	transform: translateY(-50%);
+}
 .error-note summary::-webkit-details-marker {
 	display: none;
 }
@@ -2092,6 +2105,9 @@ code {
 	align-self: center;
 	transition: transform 0.18s ease;
 	opacity: 0.7;
+}
+:where(.error-note-with-action) .error-note-chev {
+	margin-left: 0;
 }
 .error-note[open] .error-note-chev {
 	transform: rotate(90deg);
@@ -2165,6 +2181,9 @@ code {
 .error-note-act.strong:hover:not(:disabled) {
 	background: var(--color-hover);
 }
+.error-note-retry:hover:not(:disabled) {
+	background: transparent;
+}
 .error-note-act:disabled {
 	color: var(--color-ink-faint);
 	cursor: default;
@@ -2182,58 +2201,6 @@ code {
 }
 
 /* ---- Composer 内联错误条（QueueBar 同款悬浮卡） ---- */
-.send-error {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	background: var(--color-surface);
-	border-radius: 12px;
-	box-shadow: var(--shadow-soft);
-	padding: 8px 12px;
-}
-.send-error .se-glyph {
-	flex: none;
-	display: flex;
-}
-.send-error .se-glyph svg {
-	width: 14px;
-	height: 14px;
-	color: var(--color-err);
-}
-.send-error .se-title {
-	font-size: calc(13px * var(--fs-ui-scale, 1));
-	font-weight: 500;
-	color: var(--color-ink-2);
-}
-.send-error .se-sub {
-	font-size: calc(11px * var(--fs-ui-scale, 1));
-	color: var(--color-ink-faint);
-	margin-top: 1px;
-}
-.send-error .se-retry {
-	margin-left: auto;
-	flex: none;
-	font-family: inherit;
-	font-size: calc(12px * var(--fs-ui-scale, 1));
-	font-weight: 500;
-	color: var(--color-ink);
-	background: none;
-	border: none;
-	cursor: pointer;
-	border-radius: 7px;
-	padding: 4px 9px;
-	display: inline-flex;
-	align-items: center;
-	gap: 5px;
-	transition: background 0.14s ease;
-}
-.send-error .se-retry:hover {
-	background: var(--color-hover);
-}
-.send-error .se-retry svg {
-	width: 12px;
-	height: 12px;
-}
 
 /* ---- 自动重试瞬时状态行（无底色，灰色连接图标与文字；跟随 working 行下方） ---- */
 .retry-note {

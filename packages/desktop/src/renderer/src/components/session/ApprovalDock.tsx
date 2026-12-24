@@ -1,8 +1,9 @@
-import type { PermissionRequest } from "@percho/shared";
-import { useCallback, useEffect, useState } from "react";
+import { type PermissionRequest, truncateDetail } from "@percho/shared";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { getPi } from "../../api";
 import { useT } from "../../i18n";
 import { useTranscriptStore } from "../../stores/transcript";
+import { ErrorCard } from "../chat/ErrorCard";
 import { WarningIcon } from "../icons";
 
 /** 退出动画时长，与 globals.css 的 dock-exit（approval-exit）同步 */
@@ -30,10 +31,12 @@ export function ApprovalDock({ sessionId }: { sessionId: string | null }) {
 	// 应答 IPC 失败：请求保留在 pending（agent 仍在等待），展示错误供重试（D3）
 	const [error, setError] = useState<string | null>(null);
 	const [sending, setSending] = useState(false);
+	const cardRef = useRef<HTMLDivElement>(null);
 	useEffect(() => {
 		if (request) {
 			setShown(request);
 			setLeaving(false);
+			setError(null);
 			return;
 		}
 		if (!shown) return;
@@ -55,7 +58,7 @@ export function ApprovalDock({ sessionId }: { sessionId: string | null }) {
 				await getPi().respondPermission({ requestId: shown.id, answer });
 				resolvePermission(sessionId, shown.id);
 			} catch (err) {
-				setError(err instanceof Error ? err.message : String(err));
+				setError(truncateDetail(err instanceof Error ? err.message : String(err)));
 			} finally {
 				setSending(false);
 			}
@@ -67,6 +70,12 @@ export function ApprovalDock({ sessionId }: { sessionId: string | null }) {
 	useEffect(() => {
 		if (!shown || leaving || !sessionId) return;
 		const onKeyDown = (e: KeyboardEvent) => {
+			if (e.defaultPrevented) return;
+			if (
+				e.target instanceof Element &&
+				e.target.closest("input, textarea, [contenteditable=true], details, button")
+			)
+				return;
 			const answer =
 				e.key === "Enter"
 					? "allow"
@@ -100,6 +109,7 @@ export function ApprovalDock({ sessionId }: { sessionId: string | null }) {
 			<div className="mx-auto max-w-[760px]">
 				<div
 					key={shown.id}
+					ref={cardRef}
 					role="dialog"
 					aria-modal
 					className={`flex flex-col gap-2.5 rounded-[14px] bg-surface px-3.5 pt-3 pb-2.5 shadow-soft outline-none ${
@@ -122,9 +132,6 @@ export function ApprovalDock({ sessionId }: { sessionId: string | null }) {
 					<p className="max-h-32 overflow-y-auto rounded-lg bg-hover p-2.5 font-mono text-ui-12 leading-relaxed break-all whitespace-pre-wrap text-ink-2 select-text">
 						{shown.message}
 					</p>
-					{error && (
-						<p className="rounded-lg bg-hover px-2.5 py-1.5 text-ui-12 break-all text-err">{error}</p>
-					)}
 					<div className="flex flex-wrap items-center gap-0.5">
 						<span className="text-ui-11 text-ink-faint">
 							{shown.suggestDir
@@ -142,6 +149,7 @@ export function ApprovalDock({ sessionId }: { sessionId: string | null }) {
 							</GhostAction>
 						</div>
 					</div>
+					{error && <ErrorCard title={t("interaction.responseFailed")} severity="error" detail={error} />}
 				</div>
 			</div>
 		</div>

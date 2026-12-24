@@ -246,6 +246,7 @@ export const en: Messages = {
 	interaction: {
 		cancel: "Cancel",
 		submit: "Submit",
+		responseFailed: "Failed to submit response",
 		yes: "Yes",
 		no: "No",
 		queueMore: "{count} more",

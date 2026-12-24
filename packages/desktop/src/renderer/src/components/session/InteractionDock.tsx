@@ -1,8 +1,9 @@
-import type { ExtensionDialogRequest, ExtensionDialogRespond } from "@percho/shared";
+import { type ExtensionDialogRequest, type ExtensionDialogRespond, truncateDetail } from "@percho/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getPi } from "../../api";
 import { useT } from "../../i18n";
 import { useTranscriptStore } from "../../stores/transcript";
+import { ErrorCard } from "../chat/ErrorCard";
 import { ClockIcon, FileTextIcon, HelpIcon, PencilIcon } from "../icons";
 import { AskUserCard } from "./AskUserCard";
 
@@ -130,7 +131,7 @@ export function InteractionDock({ sessionId }: { sessionId: string | null }) {
 				await getPi().respondExtensionDialog({ requestId: shown.id, answer });
 				resolveExtensionDialog(sessionId, shown.id);
 			} catch (err) {
-				setError(err instanceof Error ? err.message : String(err));
+				setError(truncateDetail(err instanceof Error ? err.message : String(err)));
 			} finally {
 				setSending(false);
 			}
@@ -142,6 +143,7 @@ export function InteractionDock({ sessionId }: { sessionId: string | null }) {
 
 	// 卡片键盘：Esc=取消（stopPropagation 防触发全局中止/关面板）；select 另吃 ↑↓/Enter/数字
 	const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+		if (e.target instanceof Element && e.target.closest("details")) return;
 		if (e.key === "Escape") {
 			e.preventDefault();
 			e.stopPropagation();
@@ -259,10 +261,6 @@ export function InteractionDock({ sessionId }: { sessionId: string | null }) {
 						</p>
 					)}
 
-					{error && (
-						<p className="rounded-lg bg-hover px-2.5 py-1.5 text-ui-12 break-all text-err">{error}</p>
-					)}
-
 					{shown.kind !== "questions" && (
 						<div className="flex items-center gap-0.5">
 							<span className="text-ui-11 text-ink-faint">{hint}</span>
@@ -303,6 +301,7 @@ export function InteractionDock({ sessionId }: { sessionId: string | null }) {
 							</div>
 						</div>
 					)}
+					{error && <ErrorCard title={t("interaction.responseFailed")} severity="error" detail={error} />}
 				</div>
 			</div>
 		</div>

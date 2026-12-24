@@ -289,6 +289,7 @@ export const zh = {
 	interaction: {
 		cancel: "取消",
 		submit: "提交",
+		responseFailed: "提交应答失败",
 		yes: "是",
 		no: "否",
 		queueMore: "还有 {count} 个",
