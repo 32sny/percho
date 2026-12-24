@@ -25,7 +25,8 @@ import {
 import { sessionHoverPreview } from "./session-hover-preview";
 
 const thinkingOwners = new Map<string, number>();
-function bumpThinkingOwner(sessionId: string): number {
+/** 领一个「思考档位写入」所有权令牌；后续任何模型/档位写入会递增令牌使旧响应失效。 */
+function claimThinkingOwner(sessionId: string): number {
 	const next = (thinkingOwners.get(sessionId) ?? 0) + 1;
 	thinkingOwners.set(sessionId, next);
 	return next;
@@ -181,8 +182,8 @@ async function optimisticSessionSetting(
 			lastUsedModel?: { provider: string; modelId: string } | null;
 			lastUsedThinkingLevel?: string;
 		};
-		/** 真实会话的 SDK 同步 */
-		sync: (sessionId: string) => Promise<void>;
+		/** 真实会话的 SDK 同步；返回的 `thinkingLevel` 为执行端实际档位（用于同步 store 与跟随值） */
+		sync: (sessionId: string) => Promise<{ thinkingLevel?: string; clearModelFallback?: boolean } | void>;
 	},
 ): Promise<void> {
 	const s = useSessionsStore.getState();
@@ -196,6 +197,8 @@ async function optimisticSessionSetting(
 	};
 	const previousSession = s.sessions.find((x) => x.sessionId === activeSessionId);
 	const { global, sessionPatch, draftPatch, uiState, sync } = compute();
+	// 在发 IPC 前先领令牌：后续再次改模型/档位时，本次迟到的答复不得覆盖新选择
+	const thinkingOwner = onDraftPage ? 0 : claimThinkingOwner(activeSessionId);
 	const apply = (
 		g: {
 			lastUsedModel?: { provider: string; modelId: string } | null;
@@ -225,7 +228,35 @@ async function optimisticSessionSetting(
 	// 新会话页（activeSessionId === null）没有后端会话：选择只写 draft 配置 + 跟随值，不调 SDK
 	if (onDraftPage) return;
 	try {
-		await sync(activeSessionId);
+		const applied = await sync(activeSessionId);
+		// 执行端可能夹紧了档位（如目标模型不支持当前档位）：仍是最新操作时把实际档位同步回 store
+		if (thinkingOwners.get(activeSessionId) !== thinkingOwner) return;
+		const actualThinking = applied?.thinkingLevel;
+		const current = useSessionsStore.getState();
+		const meta = current.sessions.find((x) => x.sessionId === activeSessionId);
+		const syncGlobalThinking = Boolean(
+			actualThinking && current.activeSessionId === activeSessionId && actualThinking !== current.lastUsedThinkingLevel,
+		);
+		const patchThinking = Boolean(actualThinking && meta && actualThinking !== meta.thinkingLevel);
+		if (applied?.clearModelFallback || patchThinking || syncGlobalThinking) {
+			commitSessionState((state) => ({
+				...(syncGlobalThinking ? { lastUsedThinkingLevel: actualThinking } : {}),
+				sessions: state.sessions.map((x) =>
+					x.sessionId === activeSessionId
+						? {
+								...x,
+								...(applied?.clearModelFallback ? { modelFallbackMessage: undefined } : {}),
+								...(patchThinking ? { thinkingLevel: actualThinking } : {}),
+							}
+						: x,
+				),
+			}));
+		}
+		if (syncGlobalThinking && actualThinking) {
+			void getPi()
+				.saveUiState({ state: { lastUsedThinkingLevel: actualThinking } })
+				.catch(() => undefined);
+		}
 	} catch (error) {
 		// SDK 同步失败（如凭证缺失/模型不可用）：回滚乐观态 + 重新持久化 + toast
 		apply(
@@ -955,7 +986,6 @@ export const useSessionsStore = create<SessionsStore>((_set, get) => ({
 		if (nextModel?.thinkingLevels && nextModel.thinkingLevels.length > 0) {
 			thinkingLevel = clampThinkingLevel(thinkingLevel, nextModel.thinkingLevels);
 		}
-		let ownerToken = 0;
 		await optimisticSessionSetting("切换模型", "toast.modelSwitchFailed", () => ({
 			global: {
 				lastUsedModel: { provider, modelId },
@@ -974,29 +1004,9 @@ export const useSessionsStore = create<SessionsStore>((_set, get) => ({
 				lastUsedThinkingLevel: thinkingLevel,
 			},
 			sync: async (sessionId) => {
-				ownerToken = bumpThinkingOwner(sessionId);
 				const applied = await getPi().setModel({ sessionId, provider, modelId });
-				const actualThinking = applied?.thinkingLevel;
-				const stillOwnsThinking = thinkingOwners.get(sessionId) === ownerToken;
-				const syncGlobalThinking = stillOwnsThinking && actualThinking && get().activeSessionId === sessionId;
-				// 手动选定模型后清掉保存模型恢复失败的降级提示（与上游一致），并在仍是最新思考操作时同步实际档位
-				set((s) => ({
-					...(syncGlobalThinking ? { lastUsedThinkingLevel: actualThinking } : {}),
-					sessions: s.sessions.map((meta) =>
-						meta.sessionId === sessionId
-							? {
-									...meta,
-									modelFallbackMessage: undefined,
-									...(stillOwnsThinking && actualThinking ? { thinkingLevel: actualThinking } : {}),
-								}
-							: meta,
-					),
-				}));
-				if (syncGlobalThinking && actualThinking !== thinkingLevel) {
-					void getPi()
-						.saveUiState({ state: { lastUsedThinkingLevel: actualThinking } })
-						.catch(() => undefined);
-				}
+				// 手动选定模型后清掉保存模型恢复失败的降级提示（与上游一致）
+				return { thinkingLevel: applied?.thinkingLevel, clearModelFallback: true };
 			},
 		}));
 	},
@@ -1010,23 +1020,8 @@ export const useSessionsStore = create<SessionsStore>((_set, get) => ({
 			draftPatch: { thinkingLevel: level, thinkingResolved: true },
 			uiState: { lastUsedThinkingLevel: level },
 			sync: async (sessionId) => {
-				const token = bumpThinkingOwner(sessionId);
 				const applied = await getPi().setThinkingLevel({ sessionId, level });
-				const actualThinking = applied?.thinkingLevel;
-				if (actualThinking && actualThinking !== level && thinkingOwners.get(sessionId) === token) {
-					const syncGlobal = get().activeSessionId === sessionId;
-					set((s) => ({
-						...(syncGlobal ? { lastUsedThinkingLevel: actualThinking } : {}),
-						sessions: s.sessions.map((meta) =>
-							meta.sessionId === sessionId ? { ...meta, thinkingLevel: actualThinking } : meta,
-						),
-					}));
-					if (syncGlobal) {
-						void getPi()
-							.saveUiState({ state: { lastUsedThinkingLevel: actualThinking } })
-							.catch(() => undefined);
-					}
-				}
+				return { thinkingLevel: applied?.thinkingLevel };
 			},
 		}));
 	},

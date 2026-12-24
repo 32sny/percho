@@ -2,6 +2,7 @@ import type { AskUserAnswer, AskUserQuestion, ExtensionDialogRespond } from "@pe
 import { useEffect, useRef, useState } from "react";
 import { useT } from "../../i18n";
 import { CheckIcon, ChevronRightIcon, CloseIcon, HelpIcon, PencilIcon } from "../icons";
+import { Tooltip } from "../ui/Tooltip";
 
 interface Draft {
 	selected: string[];
@@ -12,37 +13,33 @@ const EMPTY: Draft = { selected: [], custom: "" };
 const answered = (draft: Draft | undefined) =>
 	!!draft && (draft.selected.length > 0 || draft.custom.trim() !== "");
 
-function TruncatedText({
+/** 被省略的文字（单行 truncate / 多行 line-clamp）：悬停时量一下，只有真的放不下才显示全文 */
+function ClippedText({
 	text,
 	className,
+	wrapperClassName,
 }: {
 	text: string;
 	className: string;
+	wrapperClassName: string;
 }) {
+	const ref = useRef<HTMLSpanElement>(null);
 	const [open, setOpen] = useState(false);
 	return (
-		<span className="relative min-w-0 max-w-full">
+		<Tooltip label={text} open={open} className={wrapperClassName}>
+			{/* biome-ignore lint/a11y/noStaticElementInteractions: 悬停只决定是否显示全文提示，不承载交互 */}
 			<span
-				className={className}
-				onMouseOver={(e) => {
-					const el = e.currentTarget;
-					if (el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight) {
-						setOpen(true);
-					}
+				ref={ref}
+				onMouseEnter={() => {
+					const el = ref.current;
+					setOpen(!!el && (el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight));
 				}}
-				onMouseOut={() => setOpen(false)}
+				onMouseLeave={() => setOpen(false)}
+				className={className}
 			>
 				{text}
 			</span>
-			{open && (
-				<span
-					role="tooltip"
-					className="pointer-events-none absolute bottom-full left-0 z-30 mb-1.5 max-w-[320px] rounded-[7px] bg-white px-2.5 py-1.5 text-ui-11 leading-snug whitespace-normal text-ink shadow-pop dark:bg-black"
-				>
-					{text}
-				</span>
-			)}
-		</span>
+		</Tooltip>
 	);
 }
 
@@ -200,7 +197,7 @@ export function AskUserCard({
 											: "text-ink-faint hover:bg-hover hover:text-ink-2"
 								}`}
 							>
-								<TruncatedText text={q.header} className="block truncate" />
+								<ClippedText text={q.header} wrapperClassName="min-w-0" className="min-w-0 truncate" />
 								{i !== current && answered(drafts[i]) && (
 									<span className="flex-none text-ink-faint">
 										<CheckIcon size={9} />
@@ -210,9 +207,11 @@ export function AskUserCard({
 						))}
 					</div>
 				) : (
-					<span className="flex min-w-0 flex-1">
-						<TruncatedText text={question.header} className="block truncate text-ui-13 text-ink-dim" />
-					</span>
+					<ClippedText
+						text={question.header}
+						wrapperClassName="min-w-0 flex-1"
+						className="min-w-0 truncate text-ui-13 text-ink-dim"
+					/>
 				)}
 				{queueCount > 0 && (
 					<span className="shrink-0 text-ui-11 text-ink-faint">
@@ -272,13 +271,15 @@ export function AskUserCard({
 								{i + 1}
 							</span>
 							<span className="min-w-0 flex-1">
-								<TruncatedText
+								<ClippedText
 									text={option.label}
-									className={`block truncate text-ui-13 leading-5 ${selected ? "font-medium text-ink" : "text-ink-2"}`}
+									wrapperClassName="w-full"
+									className={`truncate text-ui-13 leading-5 ${selected ? "font-medium text-ink" : "text-ink-2"}`}
 								/>
 								{option.description && (
-									<TruncatedText
+									<ClippedText
 										text={option.description}
+										wrapperClassName="w-full"
 										className="line-clamp-2 text-ui-12 leading-snug text-ink-faint"
 									/>
 								)}
