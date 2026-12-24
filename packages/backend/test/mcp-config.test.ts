@@ -31,6 +31,22 @@ function readGlobal(): Record<string, unknown> {
 	return JSON.parse(readFileSync(join(agentDir.value, "mcp.json"), "utf8")) as Record<string, unknown>;
 }
 
+describe("MCP command 内嵌参数提示（SDK 1.8.0+ 不再拆分）", () => {
+	it("带空白且非引号路径/非真实文件的 command 被拒并给出拆分 args 的修正提示", async () => {
+		const { validateMcpConfigs } = await import("../src/mcp/config-validation");
+		const errors = validateMcpConfigs({
+			mcpServers: {
+				bad: { command: "node server.mjs" },
+				quoted: { command: '"C:\\Program Files\\nodejs\\node.exe"', args: ["server.mjs"] },
+				plain: { command: "node", args: ["server.mjs"] },
+			},
+		});
+		expect(errors).toHaveLength(1);
+		expect(errors[0]).toContain('server "bad"');
+		expect(errors[0]).toContain('拆到 "args"');
+	});
+});
+
 describe("mcp.json 读写（spec §4.8）", () => {
 	it("新建文件时写顶层 autoEnableCodemode: false，server 缺省 exposure 写 deferred", async () => {
 		await upsertMcpServer(

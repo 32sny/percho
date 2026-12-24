@@ -1,8 +1,20 @@
+import { existsSync } from "node:fs";
 import { validateMcpServerConfig } from "@earendil-works/pi-coding-agent";
 import { isMcpServerOverride, mcpNamespace } from "@earendil-works/pi-mcp";
 
 function record(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/**
+ * SDK 1.8.0 起 stdio 的 `command` 不再自动拆分内嵌参数：整串会被当作可执行文件名。
+ * 引号包裹的完整路径与确实存在的带空格路径放行，其余带空白的命令视为内嵌参数。
+ */
+function looksLikeEmbeddedCommandArgs(command: string): boolean {
+	const trimmed = command.trim();
+	if (!/\s/.test(trimmed)) return false;
+	if (/^(["'])[^"']*\1$/.test(trimmed)) return false;
+	return !existsSync(trimmed);
 }
 
 /**
@@ -50,6 +62,12 @@ export function inspectMcpConfigs(
 			const result = validateMcpServerConfig(name, value);
 			if (typeof result === "string") {
 				errors.push(`${scope}: ${result}`);
+				continue;
+			}
+			if ("command" in result && looksLikeEmbeddedCommandArgs(result.command)) {
+				errors.push(
+					`${scope}: server "${name}": "command" 不再自动拆分内嵌参数，请把可执行文件写在 "command"，其余参数拆到 "args"（Windows 上 npx/pnpm 等可用 "cmd" + ["/c", ...]）`,
+				);
 				continue;
 			}
 			const clash = [...effective.keys()].find(
