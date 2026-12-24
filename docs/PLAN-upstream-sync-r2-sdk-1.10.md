@@ -91,7 +91,7 @@
   - 后端：`tools/compaction-guard/` 取上游版本（`extension.ts` 去掉 `session_before_compact` 有界摘要 hook，`request-policy.ts` 只留 `enabled/evaluate/normalizeMessage`，恢复 `guard.ts` 的 `decideTrigger`/冷却与 `trigger-marker.ts`）；`pi-backend.ts` 扩展创建去掉 `agentDir`；`session/registry.ts` 不再投影 `compactionPause`。
   - 共享/渲染：`shared/session.ts` 改用 `LegacyCompactionPause` + `readLegacyCompactionPause`（仅兼容旧会话快照/旧事件）；`task-notifications.ts`、`transcript/reducer.ts`、`transcript/types.ts` 同步；删除 `CompactionPauseNote.tsx` 及测试、`MessageList` 暂停提示渲染、`transcript.setCompactionPause`、`session-loading` 的暂停恢复；`SessionMeta` 去掉 `compactionPause`。
   - 测试：移植上游 `compaction-guard-extension/config/guard/marker`、`compaction-request`、`native-compaction-lifecycle/early-compaction/five-retries/request-validity/summary-input`、`retry-policy`、`compaction-bound/image`（适配本方 `dispose()` 与 helper shim 的 `pendingMessages/phase/agentActive`）；删除 `compaction-guard-cap.test.ts`、`CompactionPauseNote.test.tsx`、`message-control-sdk-g5.test.ts`；从 `message-control-sdk-compaction.test.ts` 删除 `host request policy and message control (P1-6-S3)` 整块与 host-pause 专用 helper，`message-control-sdk-retry.test.ts` 删 `retry-host-pause`；未移植上游 `context-output-retention.test.ts`（其断言已停止 context evaporation，而本方保留该独立功能）。
-- 后续待议：是否移植上游统一错误卡 `ErrorCard`（`d10ee09` 同 PR 内的独立改动，本次未动）。
+- 后续待议：是否移植上游统一错误卡 `ErrorCard` → **2026-12-24 已移植**：新增 `chat/ErrorCard.tsx`（与上游一致），`ErrorNote` / `SendErrorBar` / `ApprovalDock` / `InteractionDock` 统一改用 `ErrorCard`（`truncateDetail` 从 `@percho/shared` 导出，`ApprovalDock`/`InteractionDock` 失败显示可展开/可复制的 `ErrorCard`，`details`/`button` 键盘守卫，i18n 补 `interaction.responseFailed`，删旧 `.send-error` 样式，`typography.test.ts` 白名单加入重试标题行高，新增 `InteractionErrors.test.tsx` 4 例）。
 
 ### D3　补丁移植策略：上游为底 + 本方重放
 
@@ -384,7 +384,7 @@ npm run lint
 
 | 提交 | 日期 | 内容 | 裁决 | 备注 |
 |---|---|---|---|---|
-| `d10ee09` | 12-01 | 恢复原生 SDK 压缩与统一错误卡（PR #204） | 采纳（2026-12-24 跟随回退 m7） | **漏记补登**：D2 评估后已于 2026-12-24 回退本方 m7（恢复 SDK 原生压缩）；统一错误卡部分未移植 |
+| `d10ee09` | 12-01 | 恢复原生 SDK 压缩与统一错误卡（PR #204） | 采纳（2026-12-24 回退 m7 + 移植 ErrorCard） | **漏记补登**：D2 评估后已于 2026-12-24 回退本方 m7（恢复 SDK 原生压缩），并移植统一错误卡 `ErrorCard` |
 | `ec9280d` | 12-01 | Git 缺失报错归一化 | 保留本方 | **漏记补登**：本方 `desktop/src/main/git.ts` 已等价覆盖主要文案 |
 | `cf6240e` | 12-07 | Git helper 强制 C locale 并避免误报 missing cwd | 保留本方 | 属 `83f4282` 之前空窗条目；`spawn ENOENT` 保留原文为本方既有测试选择 |
 | `bf88b13` | 12-07 | 无 Git 时允许正常新建和打开会话 | 保留本方 | 属 `83f4282` 之前空窗条目；上游改 `backend/src/git.ts`（本方无），如需此能力按本方架构另议 |
