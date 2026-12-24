@@ -1746,3 +1746,39 @@ describe("工作区接线", () => {
 		expect(activeFile()).toBeNull();
 	});
 });
+
+describe("6c42dbb 切模型保留并同步思考档位", () => {
+	beforeEach(resetStore);
+
+	it("切模型后以执行端的实际档位更新会话和跟随值", async () => {
+		useSessionsStore.setState({
+			sessions: [{ ...realMeta("s1", "/p"), thinkingLevel: "medium" }],
+			activeSessionId: "s1",
+		});
+		piMock.setModel.mockResolvedValueOnce({ thinkingLevel: "off" });
+		await useSessionsStore.getState().setCurrentModel("deepseek", "v4");
+		expect(useSessionsStore.getState().sessions[0]?.thinkingLevel).toBe("off");
+		expect(useSessionsStore.getState().lastUsedThinkingLevel).toBe("off");
+		expect(piMock.saveUiState).toHaveBeenLastCalledWith({ state: { lastUsedThinkingLevel: "off" } });
+	});
+
+	it("切模型答复迟到时不覆盖随后选择的思考档位", async () => {
+		useSessionsStore.setState({
+			sessions: [{ ...realMeta("s1", "/p"), thinkingLevel: "medium" }],
+			activeSessionId: "s1",
+		});
+		let resolvePending!: (v: { thinkingLevel: string }) => void;
+		const pending = new Promise<{ thinkingLevel: string }>((r) => {
+			resolvePending = r;
+		});
+		piMock.setModel.mockReturnValueOnce(pending);
+		piMock.setThinkingLevel.mockResolvedValueOnce({ thinkingLevel: "high" });
+		const switching = useSessionsStore.getState().setCurrentModel("deepseek", "v4");
+		await useSessionsStore.getState().setThinkingLevel("high");
+		resolvePending({ thinkingLevel: "off" });
+		await switching;
+		expect(useSessionsStore.getState().sessions[0]?.thinkingLevel).toBe("high");
+		expect(useSessionsStore.getState().lastUsedThinkingLevel).toBe("high");
+		expect(piMock.saveUiState).toHaveBeenLastCalledWith({ state: { lastUsedThinkingLevel: "high" } });
+	});
+});

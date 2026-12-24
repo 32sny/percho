@@ -453,6 +453,7 @@ interface SessionReloadReport {
 export class PiBackend {
 	private readonly registry = new SessionRegistry();
 	private readonly sessionDisposals = new WeakMap<RegisteredSession, Promise<void>>();
+	private readonly modelSettingWrites = new WeakMap<RegisteredSession, Promise<unknown>>();
 	/** open 的 single-flight（key = 规范化绝对路径）：同文件并发 open 共享一次构造（spec D4） */
 	private readonly openFlights = new KeyedSingleFlight<SessionMeta>();
 	/**
@@ -1912,18 +1913,31 @@ export class PiBackend {
 		return entry.session.getFollowUpMessages().map(composerQueueText);
 	}
 
-	async setModel(sessionId: string, provider: string, modelId: string): Promise<void> {
-		const entry = this.requireWritable(sessionId);
-		const runtime = await this.getModelRuntime();
-		const model = runtime.getModel(provider, modelId);
-		if (!model) throw new Error(`Model not found: ${provider}/${modelId}`);
-		await entry.session.setModel(model);
-		entry.modelFallbackMessage = undefined;
+	private serializeModelWrite<T>(reg: RegisteredSession, fn: () => Promise<T>): Promise<T> {
+		const prev = this.modelSettingWrites.get(reg) ?? Promise.resolve();
+		const next = prev.catch(() => undefined).then(fn);
+		this.modelSettingWrites.set(reg, next);
+		return next;
 	}
 
-	async setThinkingLevel(sessionId: string, level: string): Promise<void> {
+	async setModel(sessionId: string, provider: string, modelId: string): Promise<{ thinkingLevel: string }> {
 		const entry = this.requireWritable(sessionId);
-		entry.session.setThinkingLevel(level as ThinkingLevel);
+		return this.serializeModelWrite(entry, async () => {
+			const runtime = await this.getModelRuntime();
+			const model = runtime.getModel(provider, modelId);
+			if (!model) throw new Error(`Model not found: ${provider}/${modelId}`);
+			await entry.session.setModel(model, { preserveThinkingLevel: true });
+			entry.modelFallbackMessage = undefined;
+			return { thinkingLevel: entry.session.thinkingLevel };
+		});
+	}
+
+	async setThinkingLevel(sessionId: string, level: string): Promise<{ thinkingLevel: string }> {
+		const entry = this.requireWritable(sessionId);
+		return this.serializeModelWrite(entry, async () => {
+			entry.session.setThinkingLevel(level as ThinkingLevel);
+			return { thinkingLevel: entry.session.thinkingLevel };
+		});
 	}
 
 	async compact(sessionId: string, customInstructions?: string): Promise<void> {

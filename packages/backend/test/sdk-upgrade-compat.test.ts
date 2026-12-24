@@ -1,9 +1,11 @@
+import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join, resolve, sep } from "node:path";
 import {
 	createBashTool,
 	createFindTool,
+	ModelRuntime,
 	SessionManager,
 	SettingsManager,
 } from "@earendil-works/pi-coding-agent";
@@ -11,7 +13,7 @@ import type { ExtensionDialogRequest } from "@percho/shared";
 import { afterEach, expect, it, vi } from "vitest";
 import { ExtensionDialogHost } from "../src/session/extension-dialog-host";
 import { makeUiContext } from "../src/session/ui-context";
-import { textReply, workflow } from "./helpers/subagent-workflow";
+import { latch, textReply, workflow } from "./helpers/subagent-workflow";
 
 const directories: string[] = [];
 async function directory() {
@@ -153,3 +155,79 @@ it("blockedKind 只是提示，真实对话仍等待答复且 abort 按取消结
 	expect(host.listPending()).toEqual([]);
 	host.dispose();
 });
+
+it("切换模型时保留会话档位，只在目标模型不支持时收敛并返回实际档位，且串行化并发写入", async () => {
+	const provider = "openai-codex";
+	const modelId = "gpt-6.2-sol";
+	const f = await workflow(() => ({
+		...textReply("ok"),
+		api: "openai-codex-responses",
+		provider,
+		model: modelId,
+	}));
+	try {
+		const auth = join(f.agentDir, "auth.json");
+		await writeFile(
+			auth,
+			JSON.stringify({
+				...JSON.parse(await readFile(auth, "utf8")),
+				[provider]: {
+					type: "oauth",
+					access: "offline-fixture",
+					refresh: "offline-fixture",
+					expires: 9_999_999_999_999,
+				},
+			}),
+		);
+		const settings = join(f.agentDir, "settings.json");
+		await writeFile(
+			settings,
+			JSON.stringify({ ...JSON.parse(await readFile(settings, "utf8")), defaultThinkingLevel: "max" }),
+		);
+		await f.backend.settings.listProviders();
+		const opened = await f.backend.createSession({ cwd: f.cwd, provider, modelId: "gpt-6.3-astra" });
+		assert(opened.sessionFile?.startsWith(`${join(f.agentDir, "sessions")}${sep}`));
+		await f.backend.setThinkingLevel(opened.sessionId, "medium");
+		for (let i = 0; i < 2; i++) {
+			const selection = await f.backend.setModel(opened.sessionId, provider, modelId);
+			expect(f.backend.getSessionBaseline(opened.sessionId).meta).toMatchObject({
+				model: { provider, modelId },
+				thinkingLevel: "medium",
+			});
+			expect(selection).toEqual({ thinkingLevel: "medium" });
+		}
+		// 本 fork 会话文件在首条消息后才落盘（SessionMeta 注释约定）；先发一条消息持久化再关闭重开
+		await f.run(opened.sessionId, "hello");
+		expect((await f.backend.closeSession(opened.sessionId)).closed).toBe(true);
+		const reopened = await f.backend.openSession(opened.sessionFile);
+		expect(reopened).toMatchObject({ model: { provider, modelId }, thinkingLevel: "medium" });
+		expect(await f.backend.setModel(reopened.sessionId, "async-fixture", "fixture")).toEqual({
+			thinkingLevel: "off",
+		});
+
+		const checkingAuth = latch();
+		const authChecked = latch();
+		const checkAuth = ModelRuntime.prototype.checkAuth;
+		vi.spyOn(ModelRuntime.prototype, "checkAuth").mockImplementationOnce(async function (
+			this: ModelRuntime,
+			id,
+			options,
+		) {
+			checkingAuth.resolve();
+			await authChecked.promise;
+			return checkAuth.call(this, id, options);
+		});
+		const switching = f.backend.setModel(reopened.sessionId, provider, modelId);
+		await checkingAuth.promise;
+		const choosingHigh = f.backend.setThinkingLevel(reopened.sessionId, "high");
+		authChecked.resolve();
+		await switching;
+		expect(await choosingHigh).toEqual({ thinkingLevel: "high" });
+		expect(f.backend.getSessionBaseline(reopened.sessionId).meta).toMatchObject({
+			model: { provider, modelId },
+			thinkingLevel: "high",
+		});
+	} finally {
+		await f.close();
+	}
+}, 30_000);

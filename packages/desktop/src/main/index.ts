@@ -68,8 +68,12 @@ function requestQuit(): Promise<void> {
 			});
 			return response === 0;
 		},
-		quit: () => {
+		quit: async () => {
 			quitConfirmed = true;
+			// 正常退出等待主进程已接收的插件状态写入落盘（强制退出不保证）
+			await uiPluginsManager?.pluginState.shutdown().catch((error) => {
+				log.warn("quit cleanup failed", error);
+			});
 			app.quit();
 		},
 	});

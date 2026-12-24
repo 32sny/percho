@@ -23,6 +23,13 @@ import {
 	retrySessionHistory,
 } from "./session-history";
 import { sessionHoverPreview } from "./session-hover-preview";
+
+const thinkingOwners = new Map<string, number>();
+function bumpThinkingOwner(sessionId: string): number {
+	const next = (thinkingOwners.get(sessionId) ?? 0) + 1;
+	thinkingOwners.set(sessionId, next);
+	return next;
+}
 import { createSessionLoader } from "./session-loading";
 import {
 	claimActivation,
@@ -941,10 +948,14 @@ export const useSessionsStore = create<SessionsStore>((_set, get) => ({
 		// 思考深度跟随新模型能力收缩（就近向上找，找不到再取最高档，与 UI 一致）
 		const state = get();
 		const nextModel = state.models.find((m) => m.provider === provider && m.id === modelId);
-		let thinkingLevel = state.lastUsedThinkingLevel;
+		const activeSession = state.activeSessionId
+			? state.sessions.find((s) => s.sessionId === state.activeSessionId)
+			: undefined;
+		let thinkingLevel = activeSession?.thinkingLevel ?? state.lastUsedThinkingLevel;
 		if (nextModel?.thinkingLevels && nextModel.thinkingLevels.length > 0) {
 			thinkingLevel = clampThinkingLevel(thinkingLevel, nextModel.thinkingLevels);
 		}
+		let ownerToken = 0;
 		await optimisticSessionSetting("切换模型", "toast.modelSwitchFailed", () => ({
 			global: {
 				lastUsedModel: { provider, modelId },
@@ -963,13 +974,29 @@ export const useSessionsStore = create<SessionsStore>((_set, get) => ({
 				lastUsedThinkingLevel: thinkingLevel,
 			},
 			sync: async (sessionId) => {
-				await getPi().setModel({ sessionId, provider, modelId });
-				// 手动选定模型后清掉保存模型恢复失败的降级提示（与上游一致）
-				set((state) => ({
-					sessions: state.sessions.map((meta) =>
-						meta.sessionId === sessionId ? { ...meta, modelFallbackMessage: undefined } : meta,
+				ownerToken = bumpThinkingOwner(sessionId);
+				const applied = await getPi().setModel({ sessionId, provider, modelId });
+				const actualThinking = applied?.thinkingLevel;
+				const stillOwnsThinking = thinkingOwners.get(sessionId) === ownerToken;
+				const syncGlobalThinking = stillOwnsThinking && actualThinking && get().activeSessionId === sessionId;
+				// 手动选定模型后清掉保存模型恢复失败的降级提示（与上游一致），并在仍是最新思考操作时同步实际档位
+				set((s) => ({
+					...(syncGlobalThinking ? { lastUsedThinkingLevel: actualThinking } : {}),
+					sessions: s.sessions.map((meta) =>
+						meta.sessionId === sessionId
+							? {
+									...meta,
+									modelFallbackMessage: undefined,
+									...(stillOwnsThinking && actualThinking ? { thinkingLevel: actualThinking } : {}),
+								}
+							: meta,
 					),
 				}));
+				if (syncGlobalThinking && actualThinking !== thinkingLevel) {
+					void getPi()
+						.saveUiState({ state: { lastUsedThinkingLevel: actualThinking } })
+						.catch(() => undefined);
+				}
 			},
 		}));
 	},
@@ -982,7 +1009,25 @@ export const useSessionsStore = create<SessionsStore>((_set, get) => ({
 			// draft 页：只置「档位已定」，**不得**碰 modelResolved（改档位 ≠ 改模型，模型仍要能按默认补齐）
 			draftPatch: { thinkingLevel: level, thinkingResolved: true },
 			uiState: { lastUsedThinkingLevel: level },
-			sync: (sessionId) => getPi().setThinkingLevel({ sessionId, level }),
+			sync: async (sessionId) => {
+				const token = bumpThinkingOwner(sessionId);
+				const applied = await getPi().setThinkingLevel({ sessionId, level });
+				const actualThinking = applied?.thinkingLevel;
+				if (actualThinking && actualThinking !== level && thinkingOwners.get(sessionId) === token) {
+					const syncGlobal = get().activeSessionId === sessionId;
+					set((s) => ({
+						...(syncGlobal ? { lastUsedThinkingLevel: actualThinking } : {}),
+						sessions: s.sessions.map((meta) =>
+							meta.sessionId === sessionId ? { ...meta, thinkingLevel: actualThinking } : meta,
+						),
+					}));
+					if (syncGlobal) {
+						void getPi()
+							.saveUiState({ state: { lastUsedThinkingLevel: actualThinking } })
+							.catch(() => undefined);
+					}
+				}
+			},
 		}));
 	},
 

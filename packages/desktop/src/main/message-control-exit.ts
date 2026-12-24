@@ -44,7 +44,7 @@ export function samePendingSnapshot(
 export function createQuitConfirmationRequest(options: {
 	getSnapshots: () => readonly ExitControlSnapshot[];
 	confirm: (count: number) => Promise<boolean>;
-	quit: () => void;
+	quit: () => void | Promise<void>;
 }) {
 	let inFlight: Promise<void> | null = null;
 	return (): Promise<void> => {
@@ -60,7 +60,7 @@ export function createQuitConfirmationRequest(options: {
 				}
 				break;
 			}
-			options.quit();
+			await options.quit();
 		})().finally(() => {
 			inFlight = null;
 		});

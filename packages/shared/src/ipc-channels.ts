@@ -88,7 +88,13 @@ import type {
 } from "./settings";
 import type { NotificationSendResult, TaskNotificationClick } from "./task-notifications";
 import type { TodoItem } from "./todo";
-import type { UiPluginInfo, UiPluginManifest, UiPluginsConfig, UiPluginsEventPayload } from "./ui-plugins";
+import type {
+	UiPluginInfo,
+	UiPluginManifest,
+	UiPluginStateChange,
+	UiPluginsConfig,
+	UiPluginsEventPayload,
+} from "./ui-plugins";
 import type { UpdateState } from "./update";
 import type { UpdateDiagnosticsInfo } from "./update-diagnostics";
 import type { ReadWorkspaceFileOptions, ReadWorkspaceFileResult } from "./workspace-files";
@@ -130,8 +136,11 @@ export const SESSION_CHANNELS = {
 	listSessions: ch("session:list")<{ cwd?: string }, SessionMeta[]>(),
 	/** opencode-go 套餐额度（全局；无 key/无订阅 null） */
 	getQuota: ch("session:getQuota")<void, QuotaInfo | null>(),
-	/** 设置当前会话模型（同步 SDK；失败 renderer 回滚） */
-	setModel: ch("session:setModel")<{ sessionId: string; provider: string; modelId: string }, void>(),
+	/** 设置当前会话模型（返回实际采用的思考档位，同步 SDK；失败 renderer 回滚） */
+	setModel: ch("session:setModel")<
+		{ sessionId: string; provider: string; modelId: string },
+		{ thinkingLevel: string }
+	>(),
 	/** 跨全部项目目录枚举历史会话（项目管理页用，含活跃） */
 	listAllSessions: ch("session:listAll")<void, SessionMeta[]>(),
 	openSession: ch("session:open")<{ filePath: string }, SessionMeta>(),
@@ -181,7 +190,10 @@ export const SESSION_CHANNELS = {
 		void
 	>(),
 	abort: ch("session:abort")<{ sessionId: string }, void>(),
-	setThinkingLevel: ch("session:setThinkingLevel")<{ sessionId: string; level: string }, void>(),
+	setThinkingLevel: ch("session:setThinkingLevel")<
+		{ sessionId: string; level: string },
+		{ thinkingLevel: string }
+	>(),
 	getSessionMessages: ch("session:getMessages")<{ sessionId: string }, SessionMessage[]>(),
 	/** 首屏历史窗口与更早页；cursor 只在当前 backend 会话实例有效。 */
 	getSessionHistoryWindow: ch("session:getHistoryWindow")<{ sessionId: string }, SessionHistoryWindow>(),
@@ -489,6 +501,13 @@ export const UI_PLUGINS_CHANNELS = {
 	uiPluginsRebuild: ch("uiPlugins:rebuild")<{ name: string }, { ok: true } | { ok: false; error: string }>(),
 	/** 打开插件目录（不传 name 开根目录；shell.openPath） */
 	uiPluginsOpenDir: ch("uiPlugins:openDir")<{ name?: string }, void>(),
+	/** 读指定插件最新已接收的整份状态；未启用、未信任时读空。 */
+	uiPluginsReadState: ch("uiPlugins:readState")<{ name: string }, Record<string, unknown>>(),
+	/** 批量提交小状态修改；成功表示主进程已接收，磁盘写入另行合批。 */
+	uiPluginsWriteState: ch("uiPlugins:writeState")<
+		{ name: string; changes: UiPluginStateChange[] },
+		{ ok: true } | { ok: false; error: string }
+	>(),
 } as const;
 
 /** Git 域：状态/日志/差异/追溯/分支/提交/储藏 */
